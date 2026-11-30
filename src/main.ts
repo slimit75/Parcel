@@ -76,7 +76,7 @@ async function cleanIterate(root: string, fp: string, blacklist: string[]): Prom
  */
 export async function run(): Promise<void> {
     try {
-        core.debug("---- Loading files ----");
+        core.startGroup("Loading & creating necessary files");
         // Load and read blacklist file
         blacklist_file = await fs.open(".parcelignore", "r");
         let blacklist: string[] = [];
@@ -91,21 +91,25 @@ export async function run(): Promise<void> {
 
         // Load input folder and determine output folder
         const input_folder = core.getInput("acf-in-name"); // TODO: this input should probably be sanitized
-        let output_folder = await fs.mkdtemp('output-');
+        const output_folder = await fs.mkdtemp('output-');
+        core.debug(`Input folder: ${input_folder}`);
+        core.debug(`Output folder: ${output_folder}`);
+        core.endGroup();
 
         // Iterate through files untile done and close whitelist & sizelist files
-        core.debug("---- Iterating through files ----");
+        core.startGroup("Analyze aircraft folder");
         await cleanIterate(input_folder, input_folder, blacklist);
 
         await whitelist_file.close();
         await sizelist_file.close();
+        core.endGroup();
 
         // Move whitelist & sizelist files
         fileMove("skunkcrafts_updater_sizeslist.txt", `${output_folder}/skunkcrafts_updater_sizeslist.txt`);
         fileMove("skunkcrafts_updater_whitelist.txt", `${output_folder}/skunkcrafts_updater_whitelist.txt`);
 
         // Upload files as artifacts
-        core.debug("---- Uploading files ----");
+        core.startGroup("Uploading files");
         await uploadFile(input_folder, [
             `${input_folder}/*`
         ]);
@@ -114,6 +118,7 @@ export async function run(): Promise<void> {
             `${output_folder}/skunkcrafts_updater_sizeslist.txt`,
             `${output_folder}/skunkcrafts_updater_whitelist.txt`
         ]);
+        core.endGroup();
     } catch (error) {
         // Fail the workflow run if an error occurs
         if (error instanceof Error) core.setFailed(error.message);
