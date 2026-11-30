@@ -15,9 +15,17 @@
     limitations under the License.
  */
 
-import fs from "node:fs";
+import {DefaultArtifactClient} from '@actions/artifact';
+import * as core from '@actions/core';
+import {crc32} from 'node:zlib';
+import * as fs from 'node:fs';
+import * as fsp from 'node:fs/promises';
+
+const artifact = new DefaultArtifactClient();
 
 export function fileMove(src: string, dest: string) {
+    core.debug(`Copying ${src} to ${dest}`);
+
     fs.copyFile(
         src,
         dest,
@@ -29,4 +37,33 @@ export function fileMove(src: string, dest: string) {
     fs.rm(src, (err) => {
         if (err) throw err;
     });
+}
+
+/**
+ * Upload a file as an artifact
+ *
+ * @param name Name to show up under the artifacts section
+ * @param paths Path to file
+ */
+export async function uploadFile(name: string, paths: string[]) {
+    const {id, size} = await artifact.uploadArtifact(name, paths, <string>process.env.GITHUB_WORKSPACE);
+
+    core.debug(`Created artifact with id: ${id} (bytes: ${size})`);
+}
+
+/**
+ * Calculates the checksum & relevant file size from a file
+ *
+ * @param fp File path
+ */
+export async function calcCrc32(fp: string): Promise<number> {
+    // Thanks to https://stackoverflow.com/a/76978551
+    const handler = await fsp.open(fp, 'r');
+    const {buffer} = await handler.read();
+    await handler.close();
+
+    let outBuf: number = crc32(buffer);
+
+    core.debug(`Calculated crc32 checksum for ${fp}: ${outBuf}`);
+    return outBuf;
 }

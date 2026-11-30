@@ -16,44 +16,15 @@
  */
 
 import * as core from '@actions/core'
-import {DefaultArtifactClient} from "@actions/artifact";
-import {crc32} from "node:zlib";
 import * as fs from "node:fs/promises";
 import {join} from 'node:path';
 import {minimatch} from 'minimatch';
-import {fileMove} from './helpers.js';
+import {calcCrc32, fileMove, uploadFile} from './helpers.js';
 
-const artifact = new DefaultArtifactClient();
 
 let blacklist_file: fs.FileHandle;
 let whitelist_file: fs.FileHandle;
 let sizelist_file: fs.FileHandle;
-
-/**
- * Upload a file as an artifact
- *
- * @param name Name to show up under the artifacts section
- * @param paths Path to file
- */
-async function UploadFile(name: string, paths: string[]) {
-    const {id, size} = await artifact.uploadArtifact(name, paths, <string>process.env.GITHUB_WORKSPACE);
-
-    core.debug(`Created artifact with id: ${id} (bytes: ${size})`);
-}
-
-/**
- * Calculates the checksum & relevant file size from a file
- *
- * @param fp File path
- */
-async function calc_crc32(fp: string): Promise<number> {
-    // Thanks to https://stackoverflow.com/a/76978551
-    const handler = await fs.open(fp, 'r');
-    const {buffer} = await handler.read();
-    await handler.close();
-
-    return crc32(buffer);
-}
 
 /**
  * Iterate through all files and delete what is unnecessary
@@ -62,7 +33,7 @@ async function calc_crc32(fp: string): Promise<number> {
  * @param fp Folder to iterate through.
  * @param blacklist Files to skip.
  */
-async function clean_iterate(root: string, fp: string, blacklist: string[]): Promise<void> {
+async function cleanIterate(root: string, fp: string, blacklist: string[]): Promise<void> {
     const files = await fs.readdir(fp);
 
     for (const file of files) {
@@ -87,10 +58,10 @@ async function clean_iterate(root: string, fp: string, blacklist: string[]): Pro
                 await fs.rm(file_path, {recursive: true});
             }
         } else if (isDirectory) {
-            await clean_iterate(root, file_path, blacklist);
+            await cleanIterate(root, file_path, blacklist);
         } else {
             let file_path_out = file_path.replace(`${root}/`, "");
-            let checksum = await calc_crc32(file_path);
+            let checksum = await calcCrc32(file_path);
 
             await whitelist_file.write(`${file_path_out}|${checksum}\n`);
             await sizelist_file.write(`${file_path_out}|${stats.size}\n`);
@@ -105,6 +76,7 @@ async function clean_iterate(root: string, fp: string, blacklist: string[]): Pro
  */
 export async function run(): Promise<void> {
     try {
+        core.debug("---- Loading files ----");
         // Load and read blacklist file
         blacklist_file = await fs.open(".parcelignore", "r");
         let blacklist: string[] = [];
@@ -122,7 +94,8 @@ export async function run(): Promise<void> {
         let output_folder = await fs.mkdtemp('output-');
 
         // Iterate through files untile done and close whitelist & sizelist files
-        await clean_iterate(input_folder, input_folder, blacklist);
+        core.debug("---- Iterating through files ----");
+        await cleanIterate(input_folder, input_folder, blacklist);
 
         await whitelist_file.close();
         await sizelist_file.close();
@@ -132,11 +105,12 @@ export async function run(): Promise<void> {
         fileMove("skunkcrafts_updater_whitelist.txt", `${output_folder}/skunkcrafts_updater_whitelist.txt`);
 
         // Upload files as artifacts
-        await UploadFile(input_folder, [
+        core.debug("---- Uploading files ----");
+        await uploadFile(input_folder, [
             `${input_folder}/*`
         ]);
 
-        await UploadFile('Server manifest files', [
+        await uploadFile('Server manifest files', [
             `${output_folder}/skunkcrafts_updater_sizeslist.txt`,
             `${output_folder}/skunkcrafts_updater_whitelist.txt`
         ]);
