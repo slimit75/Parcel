@@ -114,7 +114,7 @@ export async function run(): Promise<void> {
         // Upload files as artifacts
         core.startGroup("Uploading files");
         await uploadFile(input_folder, [
-            `${input_folder}/*`
+            `${input_folder}`
         ]);
 
         await uploadFile('Server manifest files', [

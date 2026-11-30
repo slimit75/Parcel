@@ -138468,7 +138468,7 @@ async function run() {
         // Upload files as artifacts
         startGroup("Uploading files");
         await uploadFile(input_folder, [
-            `${input_folder}/*`
+            `${input_folder}`
         ]);
         await uploadFile('Server manifest files', [
             `${output_folder}/skunkcrafts_updater_sizeslist.txt`,
