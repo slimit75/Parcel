@@ -138439,21 +138439,22 @@ async function cleanIterate(root, fp, blacklist) {
 async function run() {
     try {
         startGroup("Loading & creating necessary files");
-        // Load and read blacklist file
-        blacklist_file = await fs$2.open(".parcelignore", "r");
-        let blacklist = [];
-        for await (const line of blacklist_file.readLines()) {
-            blacklist.push(line);
-        }
-        await blacklist_file.close();
-        // Create whitelist & sizelist files
-        whitelist_file = await fs$2.open("skunkcrafts_updater_whitelist.txt", "w");
-        sizelist_file = await fs$2.open("skunkcrafts_updater_sizeslist.txt", "w");
         // Load input folder and determine output folder
         const input_folder = getInput("acf-in-name"); // TODO: this input should probably be sanitized
         const output_folder = await fs$2.mkdtemp('output-');
         debug$3(`Input folder: ${input_folder}`);
         debug$3(`Output folder: ${output_folder}`);
+        // Load and read blacklist file
+        blacklist_file = await fs$2.open(`${input_folder}/.parcelignore`, "r");
+        let blacklist = [];
+        for await (const line of blacklist_file.readLines()) {
+            blacklist.push(line);
+        }
+        await blacklist_file.close();
+        await fs$2.rm(`${input_folder}/.parcelignore`);
+        // Create whitelist & sizelist files
+        whitelist_file = await fs$2.open("skunkcrafts_updater_whitelist.txt", "w");
+        sizelist_file = await fs$2.open("skunkcrafts_updater_sizeslist.txt", "w");
         endGroup();
         // Iterate through files untile done and close whitelist & sizelist files
         startGroup("Analyze aircraft folder");
