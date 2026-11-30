@@ -77,23 +77,26 @@ async function cleanIterate(root: string, fp: string, blacklist: string[]): Prom
 export async function run(): Promise<void> {
     try {
         core.startGroup("Loading & creating necessary files");
-        // Load and read blacklist file
-        blacklist_file = await fs.open(".parcelignore", "r");
-        let blacklist: string[] = [];
-        for await (const line of blacklist_file.readLines()) {
-            blacklist.push(line);
-        }
-        await blacklist_file.close();
-
-        // Create whitelist & sizelist files
-        whitelist_file = await fs.open("skunkcrafts_updater_whitelist.txt", "w");
-        sizelist_file = await fs.open("skunkcrafts_updater_sizeslist.txt", "w");
 
         // Load input folder and determine output folder
         const input_folder = core.getInput("acf-in-name"); // TODO: this input should probably be sanitized
         const output_folder = await fs.mkdtemp('output-');
         core.debug(`Input folder: ${input_folder}`);
         core.debug(`Output folder: ${output_folder}`);
+
+        // Load and read blacklist file
+        blacklist_file = await fs.open(`${input_folder}/.parcelignore`, "r");
+        let blacklist: string[] = [];
+        for await (const line of blacklist_file.readLines()) {
+            blacklist.push(line);
+        }
+        await blacklist_file.close();
+        await fs.rm(`${input_folder}/.parcelignore`);
+
+        // Create whitelist & sizelist files
+        whitelist_file = await fs.open("skunkcrafts_updater_whitelist.txt", "w");
+        sizelist_file = await fs.open("skunkcrafts_updater_sizeslist.txt", "w");
+
         core.endGroup();
 
         // Iterate through files untile done and close whitelist & sizelist files
