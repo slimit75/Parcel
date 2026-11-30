@@ -19,7 +19,7 @@ import * as core from '@actions/core'
 import * as fs from "node:fs/promises";
 import {join} from 'node:path';
 import {minimatch} from 'minimatch';
-import {calcCrc32, fileMove, uploadFile} from './helpers.js';
+import {calcCrc32, compressDir, fileMove, uploadFile} from './helpers.js';
 
 
 let blacklist_file: fs.FileHandle;
@@ -111,10 +111,14 @@ export async function run(): Promise<void> {
         fileMove("skunkcrafts_updater_sizeslist.txt", `${output_folder}/skunkcrafts_updater_sizeslist.txt`);
         fileMove("skunkcrafts_updater_whitelist.txt", `${output_folder}/skunkcrafts_updater_whitelist.txt`);
 
+        core.startGroup("Compressing aircraft directory");
+        await compressDir(`${input_folder}`, `${input_folder}.zip`);
+        core.endGroup();
+
         // Upload files as artifacts
         core.startGroup("Uploading files");
         await uploadFile(input_folder, [
-            `${input_folder}`
+            `${input_folder}.zip`
         ]);
 
         await uploadFile('Server manifest files', [

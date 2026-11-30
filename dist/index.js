@@ -2,9 +2,9 @@ import * as os from 'os';
 import os__default, { EOL as EOL$2 } from 'os';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
-import fs__default$1, { promises as promises$1, existsSync, readFileSync } from 'fs';
-import * as path$2 from 'path';
-import path__default, { normalize as normalize$1, resolve } from 'path';
+import fs__default$1, { promises as promises$1, existsSync, readFileSync, Stats, lstat as lstat$1, createReadStream, readlinkSync } from 'fs';
+import * as path$3 from 'path';
+import path__default, { normalize as normalize$1, resolve, dirname, relative } from 'path';
 import * as http from 'http';
 import http__default from 'http';
 import * as https from 'https';
@@ -20,12 +20,12 @@ import require$$0$8 from 'node:net';
 import http$1 from 'node:http';
 import require$$0$7, { Transform, finished, Readable as Readable$1 } from 'node:stream';
 import require$$0$4 from 'node:buffer';
-import require$$0$9, { inspect as inspect$1, types } from 'node:util';
+import require$$0$9, { inspect as inspect$1, types as types$1 } from 'node:util';
 import require$$7 from 'node:querystring';
 import require$$0$5 from 'node:events';
 import require$$0$a from 'node:diagnostics_channel';
 import require$$5 from 'node:tls';
-import zlib, { crc32 as crc32$1 } from 'node:zlib';
+import zlib, { crc32 as crc32$2 } from 'node:zlib';
 import require$$5$1 from 'node:perf_hooks';
 import require$$8 from 'node:util/types';
 import require$$1$1 from 'node:worker_threads';
@@ -53,7 +53,7 @@ import fs__default from 'node:fs';
 import fs$3, { realpath } from 'fs/promises';
 import require$$0$c from 'constants';
 import require$$2$1 from 'node:string_decoder';
-import require$$0$e from 'zlib';
+import require$$0$e, { DeflateRaw } from 'zlib';
 
 // We use any as a valid input type
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -29413,7 +29413,7 @@ const { access: access$1, appendFile, writeFile } = promises$1;
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-const { chmod, copyFile, lstat, mkdir, open, readdir, rename, rm, rmdir, stat, symlink, unlink } = fs.promises;
+const { chmod, copyFile, lstat, mkdir, open, readdir: readdir$1, rename, rm, rmdir, stat, symlink, unlink } = fs.promises;
 // export const {open} = 'fs'
 process.platform === 'win32';
 fs.constants.O_RDONLY;
@@ -30046,7 +30046,7 @@ const numericRange = (loStr, hiStr) => {
 // translate the various posix character classes into unicode properties
 // this works across all unicode locales
 // { <posix class>: [<translation>, negated]
-const posixClasses = {
+const posixClasses$1 = {
     '[:alnum:]': ['\\p{L}\\p{Nl}\\p{Nd}'],
     '[:alpha:]': ['\\p{L}\\p{Nl}'],
     '[:ascii:]': ['\\x' + '00-\\x' + '7f'],
@@ -30064,7 +30064,7 @@ const posixClasses = {
 };
 // only need to escape a few things inside of brace expressions
 // escapes: [ \ ] -
-const braceEscape = (s) => s.replace(/[[\]\\-]/g, '\\$&');
+const braceEscape$1 = (s) => s.replace(/[[\]\\-]/g, '\\$&');
 const noMatch = /$./;
 // Takes a glob string at a posix brace expression. Returns a RegExp
 // that tests one character, and the number of glob chars consumed.
@@ -30073,7 +30073,7 @@ const noMatch = /$./;
 // Out of order ranges are removed. If nothing is left, the RegExp
 // is `/$./`, and the rest of the glob is consumed, so that the
 // whole glob cannot match.
-const parseClass = (glob, position, nocase = false, form) => {
+const parseClass$1 = (glob, position, nocase = false, form) => {
     // normalize one class member, if it stays one code point
     const norm = (c) => {
         const n = form ? c.normalize(form) : c;
@@ -30115,7 +30115,7 @@ const parseClass = (glob, position, nocase = false, form) => {
         }
         if (c === '[' && !escaping) {
             // either a posix class, a collation equivalent, or just a [
-            for (const [cls, [unip, neg]] of Object.entries(posixClasses)) {
+            for (const [cls, [unip, neg]] of Object.entries(posixClasses$1)) {
                 if (glob.startsWith(cls, i)) {
                     // invalid, [a-[] is fine, but not [a-[:alpha]]
                     if (rangeStart) {
@@ -30137,10 +30137,10 @@ const parseClass = (glob, position, nocase = false, form) => {
             // throw this range away if it's not valid, but others
             // can still match.
             if (n.codePointAt(0) > rangeStart.codePointAt(0)) {
-                ranges.push(braceEscape(rangeStart) + '-' + braceEscape(n));
+                ranges.push(braceEscape$1(rangeStart) + '-' + braceEscape$1(n));
             }
             else if (n === rangeStart) {
-                ranges.push(braceEscape(n));
+                ranges.push(braceEscape$1(n));
             }
             rangeStart = '';
             i += c.length;
@@ -30149,7 +30149,7 @@ const parseClass = (glob, position, nocase = false, form) => {
         // now might be the start of a range.
         // can be either c-d or c-] or c<more...>] or c] at this point
         if (glob.startsWith('-]', i + c.length)) {
-            ranges.push(braceEscape(n + '-'));
+            ranges.push(braceEscape$1(n + '-'));
             i += c.length + 1;
             continue;
         }
@@ -30159,7 +30159,7 @@ const parseClass = (glob, position, nocase = false, form) => {
             continue;
         }
         // not the start of a range, just a single character
-        ranges.push(braceEscape(n));
+        ranges.push(braceEscape$1(n));
         i += c.length;
     }
     if (endPos < i) {
@@ -30242,7 +30242,7 @@ const tokenize = (p, nocase, noext, form, mark) => {
             continue;
         }
         if (c === '[') {
-            const [re, consumed] = parseClass(p, i, nocase, form);
+            const [re, consumed] = parseClass$1(p, i, nocase, form);
             if (consumed) {
                 toks.push({ t: 'class', re });
                 i += consumed;
@@ -30953,12 +30953,12 @@ let Matcher$1 = class Matcher {
     }
 };
 
-const MAX_PATTERN_LENGTH = 1024 * 64;
-const assertValidPattern$1 = (pattern) => {
+const MAX_PATTERN_LENGTH$1 = 1024 * 64;
+const assertValidPattern$2 = (pattern) => {
     if (typeof pattern !== 'string') {
         throw new TypeError('invalid pattern');
     }
-    if (pattern.length > MAX_PATTERN_LENGTH) {
+    if (pattern.length > MAX_PATTERN_LENGTH$1) {
         throw new TypeError('pattern is too long');
     }
 };
@@ -30979,7 +30979,7 @@ const assertValidPattern$1 = (pattern) => {
  * comment or a negated pattern. In `windowsPathsNoEscape` mode, a leading
  * `!` is written as `@(!)`, because `[!` starts a negated class.
  */
-const escape$1 = (s, { windowsPathsNoEscape = false, magicalBraces = false, } = {}) => {
+const escape$2 = (s, { windowsPathsNoEscape = false, magicalBraces = false, } = {}) => {
     // don't need to escape +@! because we escape the parens
     // that make those magic, and escaping ! as [!] isn't valid,
     // because [!]] is a valid glob class meaning not ']'.
@@ -31023,10 +31023,10 @@ const escape$1 = (s, { windowsPathsNoEscape = false, magicalBraces = false, } = 
  * When `magicalBraces` is not set, escapes of braces (`{` and `}`) will not be
  * unescaped.
  */
-const unescape = (s, { windowsPathsNoEscape = false, magicalBraces = true, } = {}) => {
+const unescape$1 = (s, { windowsPathsNoEscape = false, magicalBraces = true, } = {}) => {
     // escape() writes a leading '!' as '@(!)' in windowsPathsNoEscape mode
     if (windowsPathsNoEscape && s.startsWith('@(!)')) {
-        return ('!' + unescape(s.slice(4), { windowsPathsNoEscape, magicalBraces }));
+        return ('!' + unescape$1(s.slice(4), { windowsPathsNoEscape, magicalBraces }));
     }
     if (magicalBraces) {
         return windowsPathsNoEscape ?
@@ -31046,8 +31046,8 @@ const DEFAULT_BRACE_EXPAND_MAX = 100_000;
 const DEFAULT_GLOB_STAR_RECURSION_MAX = 200;
 // avoid the annoying deprecation flag lol
 const AWE_KEY = ('allowWindow' + 'sEscape');
-const minimatch = (p, pattern, options) => {
-    assertValidPattern$1(pattern);
+const minimatch$1 = (p, pattern, options) => {
+    assertValidPattern$2(pattern);
     // shortcut: comments match nothing.
     if (!options?.nocomment && pattern.charAt(0) === '#') {
         return false;
@@ -31130,8 +31130,8 @@ const optionsKey = (o) => {
                 break;
             case 'platform': {
                 // the same test as the Minimatch constructor
-                const p = v || defaultPlatform;
-                if (p === defaultPlatform)
+                const p = v || defaultPlatform$1;
+                if (p === defaultPlatform$1)
                     break;
                 if (p === 'darwin')
                     n += 3;
@@ -31191,7 +31191,7 @@ const cachedMinimatch = (pattern, options) => {
         return mm;
     mm =
         oldCache.get(key)?.get(pattern) ??
-            new Minimatch(pattern, copyOptions(options));
+            new Minimatch$1(pattern, copyOptions(options));
     const weight = cacheWeight(mm);
     // too big to keep, so it is compiled again each time
     if (weight > cacheMaxEntryWeight)
@@ -31212,50 +31212,50 @@ const cachedMinimatch = (pattern, options) => {
     return mm;
 };
 /* c8 ignore start */
-const defaultPlatform = (typeof process === 'object' && process ?
+const defaultPlatform$1 = (typeof process === 'object' && process ?
     process.env?.__MINIMATCH_TESTING_PLATFORM__ || process.platform
     : 'posix');
-const path$1 = {
+const path$2 = {
     win32: { sep: '\\' },
     posix: { sep: '/' },
 };
 /* c8 ignore stop */
-const sep$2 = defaultPlatform === 'win32' ? path$1.win32.sep : path$1.posix.sep;
-minimatch.sep = sep$2;
-const GLOBSTAR = Symbol('globstar **');
-minimatch.GLOBSTAR = GLOBSTAR;
+const sep$3 = defaultPlatform$1 === 'win32' ? path$2.win32.sep : path$2.posix.sep;
+minimatch$1.sep = sep$3;
+const GLOBSTAR$1 = Symbol('globstar **');
+minimatch$1.GLOBSTAR = GLOBSTAR$1;
 const filter$2 = (pattern, options) => {
     let mm;
     return (p) => (mm ??= cachedMinimatch(pattern, options)).match(p);
 };
-minimatch.filter = filter$2;
-const ext = (a, b = {}) => Object.assign({}, a, b);
-const defaults$1 = (def) => {
+minimatch$1.filter = filter$2;
+const ext$1 = (a, b = {}) => Object.assign({}, a, b);
+const defaults$2 = (def) => {
     if (!def || typeof def !== 'object' || !Object.keys(def).length) {
-        return minimatch;
+        return minimatch$1;
     }
-    const orig = minimatch;
-    const m = (p, pattern, options = {}) => orig(p, pattern, ext(def, options));
+    const orig = minimatch$1;
+    const m = (p, pattern, options = {}) => orig(p, pattern, ext$1(def, options));
     return Object.assign(m, {
         Minimatch: class Minimatch extends orig.Minimatch {
             constructor(pattern, options = {}) {
-                super(pattern, ext(def, options));
+                super(pattern, ext$1(def, options));
             }
             static defaults(options) {
-                return orig.defaults(ext(def, options)).Minimatch;
+                return orig.defaults(ext$1(def, options)).Minimatch;
             }
         },
-        unescape: (s, options = {}) => orig.unescape(s, ext(def, options)),
-        escape: (s, options = {}) => orig.escape(s, ext(def, options)),
-        filter: (pattern, options = {}) => orig.filter(pattern, ext(def, options)),
-        defaults: (options) => orig.defaults(ext(def, options)),
-        braceExpand: (pattern, options = {}) => orig.braceExpand(pattern, ext(def, options)),
-        match: (list, pattern, options = {}) => orig.match(list, pattern, ext(def, options)),
+        unescape: (s, options = {}) => orig.unescape(s, ext$1(def, options)),
+        escape: (s, options = {}) => orig.escape(s, ext$1(def, options)),
+        filter: (pattern, options = {}) => orig.filter(pattern, ext$1(def, options)),
+        defaults: (options) => orig.defaults(ext$1(def, options)),
+        braceExpand: (pattern, options = {}) => orig.braceExpand(pattern, ext$1(def, options)),
+        match: (list, pattern, options = {}) => orig.match(list, pattern, ext$1(def, options)),
         sep: orig.sep,
-        GLOBSTAR: GLOBSTAR,
+        GLOBSTAR: GLOBSTAR$1,
     });
 };
-minimatch.defaults = defaults$1;
+minimatch$1.defaults = defaults$2;
 // Brace expansion:
 // a{b,c}d -> abd acd
 // a{b,}c -> abc ac
@@ -31266,8 +31266,8 @@ minimatch.defaults = defaults$1;
 // Invalid sets are not expanded.
 // a{2..}b -> a{2..}b
 // a{b}c -> a{b}c
-const braceExpand = (pattern, options = {}) => {
-    assertValidPattern$1(pattern);
+const braceExpand$1 = (pattern, options = {}) => {
+    assertValidPattern$2(pattern);
     // Thanks to Yeting Li <https://github.com/yetingli> for
     // improving this regexp to avoid a ReDOS vulnerability.
     if (options.nobrace || !/\{(?:(?!\{).)*\}/.test(pattern)) {
@@ -31289,7 +31289,7 @@ const braceExpand = (pattern, options = {}) => {
     }
     return expand$1(p, { max: options.braceExpandMax });
 };
-minimatch.braceExpand = braceExpand;
+minimatch$1.braceExpand = braceExpand$1;
 // A numeric range with at least this many values is matched as one
 // pattern portion, rather than expanded. For a glob walk, that is
 // one directory read, in place of a stat for each value.
@@ -31324,16 +31324,16 @@ const inRepeatOrNegExt = (portion, mark) => {
     }
     return false;
 };
-const match = (list, pattern, options = {}) => {
-    const mm = new Minimatch(pattern, options);
+const match$1 = (list, pattern, options = {}) => {
+    const mm = new Minimatch$1(pattern, options);
     list = list.filter(f => mm.match(f));
     if (mm.options.nonull && !list.length) {
         list.push(pattern);
     }
     return list;
 };
-minimatch.match = match;
-const globMagic = /[?*]|[+@!]\(.*?\)|\[|\]/;
+minimatch$1.match = match$1;
+const globMagic$1 = /[?*]|[+@!]\(.*?\)|\[|\]/;
 // Index of the `]` that closes the class that starts at `start`,
 // or -1 if it is not closed. Posix classes such as `[:alpha:]` are
 // not skipped, so this can find a `]` before the real end. That
@@ -31501,10 +31501,10 @@ const uncHost = (p) => {
     return (h !== -1 &&
         host !== undefined &&
         host !== '' &&
-        host !== GLOBSTAR &&
+        host !== GLOBSTAR$1 &&
         share !== undefined &&
         share !== '' &&
-        share !== GLOBSTAR) ?
+        share !== GLOBSTAR$1) ?
         h
         : -1;
 };
@@ -31555,7 +31555,7 @@ const lastSep = (f, from, sep) => sep !== 'both' ?
 // merges the rows. Most of the Matchers in rows that are merged would
 // never be used, so they are only made for the rows that are left.
 const PENDING = {};
-class Minimatch {
+let Minimatch$1 = class Minimatch {
     options;
     set;
     pattern;
@@ -31597,13 +31597,13 @@ class Minimatch {
     // the GlobstarParts of each pattern row, by start index and partial
     #globstarParts = new WeakMap();
     constructor(pattern, options = {}) {
-        assertValidPattern$1(pattern);
+        assertValidPattern$2(pattern);
         options = options || {};
         this.options = options;
         this.maxGlobstarRecursion =
             options.maxGlobstarRecursion ?? DEFAULT_GLOB_STAR_RECURSION_MAX;
         this.pattern = pattern;
-        this.platform = options.platform || defaultPlatform;
+        this.platform = options.platform || defaultPlatform$1;
         this.isWindows = this.platform === 'win32';
         this.windowsPathsNoEscape =
             !!options.windowsPathsNoEscape || options[AWE_KEY] === false;
@@ -31647,7 +31647,7 @@ class Minimatch {
         this.#shapes = this.set.map((row, r) => {
             const [p0, p1, p2] = row;
             if (this.#endRows[r] && row.length === 2) {
-                if (p0 === GLOBSTAR && p1 !== GLOBSTAR)
+                if (p0 === GLOBSTAR$1 && p1 !== GLOBSTAR$1)
                     return 'tail';
             }
             // the basename of a path that is split on / is its last portion,
@@ -31655,7 +31655,7 @@ class Minimatch {
             if (this.#endRows[r] &&
                 options.matchBase &&
                 row.length === 1 &&
-                p0 !== GLOBSTAR &&
+                p0 !== GLOBSTAR$1 &&
                 p0 !== '') {
                 return 'base';
             }
@@ -31664,17 +31664,17 @@ class Minimatch {
             if (!this.#endCheck || drives[r] !== -1)
                 return undefined;
             if (row.length === 3 &&
-                p0 === GLOBSTAR &&
-                p2 === GLOBSTAR &&
-                p1 !== GLOBSTAR &&
+                p0 === GLOBSTAR$1 &&
+                p2 === GLOBSTAR$1 &&
+                p1 !== GLOBSTAR$1 &&
                 p1 !== '' &&
                 // the portion between is only matched below this limit
                 this.maxGlobstarRecursion > 0) {
                 return 'mid';
             }
             if (row.length === 2 &&
-                p1 === GLOBSTAR &&
-                p0 !== GLOBSTAR &&
+                p1 === GLOBSTAR$1 &&
+                p0 !== GLOBSTAR$1 &&
                 p0 !== '') {
                 return 'head';
             }
@@ -31748,8 +31748,8 @@ class Minimatch {
                 const n = s[2] === '?' && isLongUNC(s[3]) ? 6 : 4;
                 const isUNC = s[0] === '' &&
                     s[1] === '' &&
-                    (s[2] === '?' || !globMagic.test(s[2])) &&
-                    s.slice(3, n).every(p => !globMagic.test(p));
+                    (s[2] === '?' || !globMagic$1.test(s[2])) &&
+                    s.slice(3, n).every(p => !globMagic$1.test(p));
                 const isDrive = /^[a-z]:/i.test(s[0]);
                 if (isUNC) {
                     return [
@@ -32024,7 +32024,7 @@ class Minimatch {
         ROWS: for (let r = 0; r < this.set.length; r++) {
             const row = this.set[r];
             const p = row[row.length - 1];
-            let end = ends !== -1 && this.#endRows[r] && p !== GLOBSTAR;
+            let end = ends !== -1 && this.#endRows[r] && p !== GLOBSTAR$1;
             if (end && ends === 0) {
                 const i = lastSep(f, f.length, sep);
                 lastStart = i + 1;
@@ -32469,7 +32469,7 @@ class Minimatch {
         // the drive letters are found in the parts before level 2 resolves
         // them, and the match uses the resolved parts
         file = resolved;
-        if (pattern.includes(GLOBSTAR)) {
+        if (pattern.includes(GLOBSTAR$1)) {
             return this.#matchGlobstar(file, pattern, partial, fileStartIndex, patternStartIndex);
         }
         return this.#matchOne(file, pattern, partial, fileStartIndex, patternStartIndex);
@@ -32553,8 +32553,8 @@ class Minimatch {
         const found = byStart[key];
         if (found)
             return found;
-        const firstgs = pattern.indexOf(GLOBSTAR, patternIndex);
-        const lastgs = pattern.lastIndexOf(GLOBSTAR);
+        const firstgs = pattern.indexOf(GLOBSTAR$1, patternIndex);
+        const lastgs = pattern.lastIndexOf(GLOBSTAR$1);
         const head = pattern.slice(patternIndex, firstgs);
         const body = pattern.slice(firstgs + 1, partial ? undefined : lastgs);
         const tail = partial ? [] : pattern.slice(lastgs + 1);
@@ -32565,7 +32565,7 @@ class Minimatch {
         let nonGsParts = 0;
         const nonGsPartsSums = [0];
         for (const b of body) {
-            if (b === GLOBSTAR) {
+            if (b === GLOBSTAR$1) {
                 nonGsPartsSums.push(nonGsParts);
                 current = [[], 0];
                 segments.push(current);
@@ -32675,7 +32675,7 @@ class Minimatch {
             let f = file[fi];
             // should be impossible.
             /* c8 ignore start */
-            if (p === false || p === GLOBSTAR) {
+            if (p === false || p === GLOBSTAR$1) {
                 return false;
             }
             /* c8 ignore stop */
@@ -32721,7 +32721,7 @@ class Minimatch {
         /* c8 ignore stop */
     }
     braceExpand() {
-        return braceExpand(this.pattern, this.options);
+        return braceExpand$1(this.pattern, this.options);
     }
     // Expand braces, except numeric ranges such as {0..999} with at
     // least RANGE_MIN values. Each of those stays in its pattern as
@@ -32751,7 +32751,7 @@ class Minimatch {
         });
         if (!found)
             return this.braceExpand();
-        const set = braceExpand(marked, this.options);
+        const set = braceExpand$1(marked, this.options);
         for (const p of set) {
             for (const portion of p.split('/')) {
                 const c = portion.indexOf('[');
@@ -32767,11 +32767,11 @@ class Minimatch {
         return set;
     }
     parse(pattern) {
-        assertValidPattern$1(pattern);
+        assertValidPattern$2(pattern);
         const options = this.options;
         // shortcuts
         if (pattern === '**')
-            return GLOBSTAR;
+            return GLOBSTAR$1;
         if (pattern === '')
             return '';
         const { nocase, nocaseMagicOnly, noext = false, dot, normalize, } = options;
@@ -32895,13 +32895,13 @@ class Minimatch {
         return this.negate;
     }
     static defaults(def) {
-        return minimatch.defaults(def).Minimatch;
+        return minimatch$1.defaults(def).Minimatch;
     }
-}
+};
 /* c8 ignore stop */
-minimatch.Minimatch = Minimatch;
-minimatch.escape = escape$1;
-minimatch.unescape = unescape;
+minimatch$1.Minimatch = Minimatch$1;
+minimatch$1.escape = escape$2;
+minimatch$1.unescape = unescape$1;
 
 // Used for controlling the highWaterMark value of the zip that is being streamed
 // The same value is used as the chunk size that is use during upload to blob storage
@@ -39610,7 +39610,7 @@ function isStreamComplete(stream) {
     });
 }
 function isArrayBuffer$1(body) {
-    return types.isArrayBuffer(body) || ArrayBuffer.isView(body);
+    return types$1.isArrayBuffer(body) || ArrayBuffer.isView(body);
 }
 function arrayBufferToBuffer(body) {
     if (Buffer.isBuffer(body)) {
@@ -51127,74 +51127,74 @@ const REDOS_PATTERNS = [
  * quote between the operator name and the colon: /\$where["'\s]*:/
  */
 
-const sep$1 = '["\'\\s]*:';
+const sep$2 = '["\'\\s]*:';
 
 const NOSQL_PATTERNS = [
   // ─── MongoDB $ operator injection ────────────────────────────────────────
   {
     id: 'nosql-where-operator',
     description: '$where — executes arbitrary JavaScript server-side in MongoDB',
-    pattern: new RegExp(`\\$where${sep$1}`, 'i'),
+    pattern: new RegExp(`\\$where${sep$2}`, 'i'),
   },
   {
     id: 'nosql-ne-operator',
     description: '$ne — "not equal" operator used to bypass equality checks',
-    pattern: new RegExp(`\\$ne${sep$1}`, 'i'),
+    pattern: new RegExp(`\\$ne${sep$2}`, 'i'),
   },
   {
     id: 'nosql-gt-operator',
     description: '$gt — "greater than" used to bypass password/value checks',
-    pattern: new RegExp(`\\$gte?${sep$1}`, 'i'),
+    pattern: new RegExp(`\\$gte?${sep$2}`, 'i'),
   },
   {
     id: 'nosql-lt-operator',
     description: '$lt / $lte — "less than" bypass variants',
-    pattern: new RegExp(`\\$lte?${sep$1}`, 'i'),
+    pattern: new RegExp(`\\$lte?${sep$2}`, 'i'),
   },
   {
     id: 'nosql-regex-operator',
     description: '$regex — can be used to extract data character by character (blind injection)',
-    pattern: new RegExp(`\\$regex${sep$1}`, 'i'),
+    pattern: new RegExp(`\\$regex${sep$2}`, 'i'),
   },
   {
     id: 'nosql-or-operator',
     description: '$or — logical OR; used to create always-true conditions',
-    pattern: new RegExp(`\\$or${sep$1}\\s*\\[`, 'i'),
+    pattern: new RegExp(`\\$or${sep$2}\\s*\\[`, 'i'),
   },
   {
     id: 'nosql-and-operator',
     description: '$and — logical AND operator injection',
-    pattern: new RegExp(`\\$and${sep$1}\\s*\\[`, 'i'),
+    pattern: new RegExp(`\\$and${sep$2}\\s*\\[`, 'i'),
   },
   {
     id: 'nosql-nor-operator',
     description: '$nor — logical NOR operator injection',
-    pattern: new RegExp(`\\$nor${sep$1}\\s*\\[`, 'i'),
+    pattern: new RegExp(`\\$nor${sep$2}\\s*\\[`, 'i'),
   },
   {
     id: 'nosql-exists-operator',
     description: '$exists — can enumerate fields to determine schema',
-    pattern: new RegExp(`\\$exists${sep$1}`, 'i'),
+    pattern: new RegExp(`\\$exists${sep$2}`, 'i'),
   },
   {
     id: 'nosql-in-operator',
     description: '$in — matches any value in a list; can enumerate values',
-    pattern: new RegExp(`\\$in${sep$1}\\s*\\[`, 'i'),
+    pattern: new RegExp(`\\$in${sep$2}\\s*\\[`, 'i'),
   },
   {
     id: 'nosql-expr-operator',
     description: '$expr — allows aggregation expressions in queries (MongoDB 3.6+)',
-    pattern: new RegExp(`\\$expr${sep$1}`, 'i'),
+    pattern: new RegExp(`\\$expr${sep$2}`, 'i'),
   },
   {
     id: 'nosql-function-operator',
     description: '$function — executes arbitrary JavaScript in MongoDB 4.4+',
-    pattern: new RegExp(`\\$function${sep$1}`, 'i'),
+    pattern: new RegExp(`\\$function${sep$2}`, 'i'),
   },
   {
     id: 'nosql-accumulator-operator',
     description: '$accumulator — custom aggregation with arbitrary JS execution',
-    pattern: new RegExp(`\\$accumulator${sep$1}`, 'i'),
+    pattern: new RegExp(`\\$accumulator${sep$2}`, 'i'),
   },
   // ─── Prototype pollution ─────────────────────────────────────────────────
   {
@@ -73053,7 +73053,7 @@ function escapeURLPath(url) {
     const urlParsed = new URL(url);
     let path = urlParsed.pathname;
     path = path || "/";
-    path = escape(path);
+    path = escape$1(path);
     urlParsed.pathname = path;
     return urlParsed.toString();
 }
@@ -73163,7 +73163,7 @@ function extractConnectionStringParts(connectionString) {
  *
  * @param text -
  */
-function escape(text) {
+function escape$1(text) {
     return encodeURIComponent(text)
         .replace(/%2F/g, "/") // Don't escape for "/"
         .replace(/'/g, "%27") // Escape for "'"
@@ -81089,17 +81089,17 @@ function uploadToBlobStorage(authenticatedUploadURL, uploadStream, contentType) 
     });
 }
 
-var path;
+var path$1;
 var hasRequiredPath;
 
 function requirePath () {
-	if (hasRequiredPath) return path;
+	if (hasRequiredPath) return path$1;
 	hasRequiredPath = 1;
 	const isWindows = typeof process === 'object' &&
 	  process &&
 	  process.platform === 'win32';
-	path = isWindows ? { sep: '\\' } : { sep: '/' };
-	return path;
+	path$1 = isWindows ? { sep: '\\' } : { sep: '/' };
+	return path$1;
 }
 
 var balancedMatch$1;
@@ -81182,11 +81182,11 @@ function requireBraceExpansion$1 () {
 
 	braceExpansion$1 = expandTop;
 
-	var escSlash = '\0SLASH'+Math.random()+'\0';
-	var escOpen = '\0OPEN'+Math.random()+'\0';
-	var escClose = '\0CLOSE'+Math.random()+'\0';
-	var escComma = '\0COMMA'+Math.random()+'\0';
-	var escPeriod = '\0PERIOD'+Math.random()+'\0';
+	var escSlash = '\0SLASH' + Math.random().toFixed(16) + '\0';
+	var escOpen = '\0OPEN' + Math.random().toFixed(16) + '\0';
+	var escClose = '\0CLOSE' + Math.random().toFixed(16) + '\0';
+	var escComma = '\0COMMA' + Math.random().toFixed(16) + '\0';
+	var escPeriod = '\0PERIOD' + Math.random().toFixed(16) + '\0';
 
 	var EXPANSION_MAX = 100000;
 
@@ -81222,28 +81222,56 @@ function requireBraceExpansion$1 () {
 	// times the scan may restart. Real `{a},b}` input needs a handful.
 	var EXPANSION_MAX_REWRITES = 1000;
 
+	// `EXPANSION_MAX_STEPS` bounds the work one `expandTop` call does, which `max`,
+	// `maxLength` and `maxDepth` don't: nested sets are rescanned at every level
+	// and chained groups each rebuild up to `max` results, so 2KB of input could
+	// block the event loop for over 30 seconds. Each character scanned, result
+	// built and sequence value generated is a step, and each `expand` call costs
+	// `CALL_STEPS` more. Past the budget, the set being expanded and everything
+	// after it stay literal. A glob needs a few hundred steps, and nesting all the
+	// way to `EXPANSION_MAX_DEPTH` about 4M.
+	var EXPANSION_MAX_STEPS = 20000000;
+
+	// What one `expand` call costs on top of what it scans and builds. Setting
+	// one up takes about as long as scanning 16 characters, and a set whose
+	// results are wrapped to be expanded again makes one call per result, each
+	// scanning and building next to nothing: 64KB of
+	// `('{{' + ','.repeat(316) + '}{' + ','.repeat(316) + '}}').repeat(n)` made
+	// 4M such calls, which spent the budget three times as slowly as anything
+	// else.
+	var CALL_STEPS = 16;
+
 	function numeric(str) {
-	  return parseInt(str, 10) == str
-	    ? parseInt(str, 10)
-	    : str.charCodeAt(0);
+	  return parseInt(str, 10) == str ? parseInt(str, 10) : str.charCodeAt(0)
 	}
 
 	function escapeBraces(str) {
-	  return str.split('\\\\').join(escSlash)
-	            .split('\\{').join(escOpen)
-	            .split('\\}').join(escClose)
-	            .split('\\,').join(escComma)
-	            .split('\\.').join(escPeriod);
+	  return str
+	    .split('\\\\')
+	    .join(escSlash)
+	    .split('\\{')
+	    .join(escOpen)
+	    .split('\\}')
+	    .join(escClose)
+	    .split('\\,')
+	    .join(escComma)
+	    .split('\\.')
+	    .join(escPeriod)
 	}
 
 	function unescapeBraces(str) {
-	  return str.split(escSlash).join('\\')
-	            .split(escOpen).join('{')
-	            .split(escClose).join('}')
-	            .split(escComma).join(',')
-	            .split(escPeriod).join('.');
+	  return str
+	    .split(escSlash)
+	    .join('\\')
+	    .split(escOpen)
+	    .join('{')
+	    .split(escClose)
+	    .join('}')
+	    .split(escComma)
+	    .join(',')
+	    .split(escPeriod)
+	    .join('.')
 	}
-
 
 	// Like `target.push(...items)` but doesn't overflow the stack
 	function pushAll(target, items) {
@@ -81252,10 +81280,96 @@ function requireBraceExpansion$1 () {
 	  }
 	}
 
+	// `budget` is `{ remaining }`, one counter shared by every level and group of
+	// an `expandTop` call, so the bound holds for the call as a whole.
+	//
+	// `balanced`, run on `masked` (see `maskUnmatchedOpens`), sliced from `str`
+	// and charged for the characters it walks: up to the group's `}`, or the
+	// whole string when there is no match or unmatched `{` come first, which
+	// `unmatched` then flags for masking. Once a call overdraws the budget, it
+	// and every later one return undefined, so the rest stays literal.
+	function balancedWithBudget(str, masked, budget) {
+	  if (budget.remaining < 0) {
+	    return undefined
+	  }
+	  var r = balanced.range('{', '}', masked);
+	  var unmatched = r !== undefined && masked.indexOf('{') < r[0];
+	  budget.remaining -= r && !unmatched ? r[1] + 1 : str.length;
+	  if (!r || budget.remaining < 0) {
+	    return undefined
+	  }
+	  return {
+	    end: r[1],
+	    pre: str.slice(0, r[0]),
+	    body: str.slice(r[0] + 1, r[1]),
+	    post: str.slice(r[1] + 1),
+	    unmatched: unmatched,
+	  }
+	}
+
+	// `masked` with every `{` that has no matching `}` swapped for a `\0`, which
+	// keeps the length, so a scan of it still lines up with the string it was
+	// made from. Such a `{` is literal either way, but `balanced` only learns that
+	// one is unmatched by reading to the end of the string, so with one at the
+	// head of every group (`'{a,{b,c}'.repeat(n)`) each scan read the rest of the
+	// input. That was quadratic, and once the step budget charged for it, it ran
+	// out partway through and left the rest literal. A scan of the masked copy
+	// stops at the group's `}`. It is one pass, charged as such.
+	function maskUnmatchedOpens(masked, budget) {
+	  budget.remaining -= masked.length;
+	  var open = [];
+	  for (var i = 0; i < masked.length; i++) {
+	    var c = masked.charCodeAt(i);
+	    if (c === 0x7b) {
+	      open.push(i);
+	    } else if (c === 0x7d && open.length) {
+	      open.pop();
+	    }
+	  }
+	  var out = '';
+	  var last = 0;
+	  for (var j = 0; j < open.length; j++) {
+	    out += masked.slice(last, open[j]) + '\0';
+	    last = open[j] + 1;
+	  }
+	  return out + masked.slice(last)
+	}
+
+	// Whether `str` has a `,` not followed by another `,`, with a `}` after it on
+	// the same line - what `/,(?!,).*\}/.test(str)` asks, answered in one pass from
+	// the end. The regex tries every `,` and backtracks through the rest of its
+	// line from each, which is quadratic, and the `{a},b}` rewrite asks again on
+	// every pass. Like a scan, it is charged for the whole string and refused if
+	// that overdraws the budget.
+	function commaSetFollows(str, budget) {
+	  budget.remaining -= str.length;
+	  if (budget.remaining < 0) {
+	    return false
+	  }
+	  // Whether a `}` follows the current position before the line ends
+	  var close = false;
+	  for (var i = str.length - 1; i >= 0; i--) {
+	    var c = str.charCodeAt(i);
+	    if (c === 0x7d) {
+	      close = true;
+	    } else if (c === 0x0a || c === 0x0d || c === 0x2028 || c === 0x2029) {
+	      // A line terminator, which `.` does not match
+	      close = false;
+	    } else if (c === 0x2c && close && str.charCodeAt(i + 1) !== 0x2c) {
+	      return true
+	    }
+	  }
+	  return false
+	}
+
 	// Basically just str.split(","), but handling cases
 	// where we have nested braced sections, which should be
 	// treated as individual members, like {a,{b,c},d}
-	function parseCommaParts(str) {
+	//
+	// Returns `undefined` if the step budget runs out before the whole set is
+	// split, since splitting what is left on every comma would tear apart the
+	// nested sets it still holds.
+	function parseCommaParts(str, budget) {
 	  var parts = [];
 
 	  // Walk the brace groups iteratively. Recursing on `post` once per group let a
@@ -81267,13 +81381,18 @@ function requireBraceExpansion$1 () {
 	  var carry = '';
 
 	  for (;;) {
-	    var m = balanced('{', '}', str);
+	    // A set's body holds no unmatched `{`, so there is nothing to mask.
+	    var m = balancedWithBudget(str, str, budget);
+
+	    if (budget.remaining < 0) {
+	      return undefined
+	    }
 
 	    if (!m) {
 	      var tail = str.split(',');
 	      tail[0] = carry + tail[0];
 	      pushAll(parts, tail);
-	      return parts;
+	      return parts
 	    }
 
 	    var pre = m.pre;
@@ -81282,11 +81401,11 @@ function requireBraceExpansion$1 () {
 	    var p = pre.split(',');
 
 	    p[0] = carry + p[0];
-	    p[p.length-1] += '{' + body + '}';
+	    p[p.length - 1] += '{' + body + '}';
 
 	    if (!post.length) {
 	      pushAll(parts, p);
-	      return parts;
+	      return parts
 	    }
 
 	    carry = p.pop();
@@ -81295,15 +81414,24 @@ function requireBraceExpansion$1 () {
 	  }
 	}
 
+	// An option that is left out or null, or that is NaN, gets its default. Every
+	// comparison against NaN is false, so a NaN bound would never be reached:
+	// `{ maxSteps: NaN }` let 15KB of input block the event loop for 16 seconds,
+	// and `{ maxDepth: NaN }` overflowed the stack again (CVE-2026-102278). Pass
+	// `Infinity` to lift a bound.
+	function bound(value, fallback) {
+	  return value == null || isNaN(value) ? fallback : value
+	}
+
 	function expandTop(str, options) {
-	  if (!str)
-	    return [];
+	  if (!str) return []
 
 	  options = options || {};
-	  var max = options.max == null ? EXPANSION_MAX : options.max;
-	  var maxLength = options.maxLength == null ? EXPANSION_MAX_LENGTH : options.maxLength;
-	  var maxDepth = options.maxDepth == null ? EXPANSION_MAX_DEPTH : options.maxDepth;
-	  var maxRewrites = options.maxRewrites == null ? EXPANSION_MAX_REWRITES : options.maxRewrites;
+	  var max = bound(options.max, EXPANSION_MAX);
+	  var maxLength = bound(options.maxLength, EXPANSION_MAX_LENGTH);
+	  var maxDepth = bound(options.maxDepth, EXPANSION_MAX_DEPTH);
+	  var maxRewrites = bound(options.maxRewrites, EXPANSION_MAX_REWRITES);
+	  var maxSteps = bound(options.maxSteps, EXPANSION_MAX_STEPS);
 
 	  // I don't know why Bash 4.3 does this, but it does.
 	  // Anything starting with {} will have the first two bytes preserved
@@ -81315,61 +81443,69 @@ function requireBraceExpansion$1 () {
 	    str = '\\{\\}' + str.substr(2);
 	  }
 
-	  return expand(escapeBraces(str), max, maxLength, maxDepth, 0, maxRewrites, true).map(unescapeBraces);
+	  return expand(
+	    escapeBraces(str),
+	    max,
+	    maxLength,
+	    maxDepth,
+	    0,
+	    maxRewrites,
+	    { remaining: maxSteps },
+	    true
+	  ).map(unescapeBraces)
 	}
 
 	function embrace(str) {
-	  return '{' + str + '}';
+	  return '{' + str + '}'
 	}
 	function isPadded(el) {
-	  return /^-?0\d/.test(el);
+	  return /^-?0\d/.test(el)
 	}
 
 	function lte(i, y) {
-	  return i <= y;
+	  return i <= y
 	}
 	function gte(i, y) {
-	  return i >= y;
+	  return i >= y
 	}
 
 	// Build `{ acc[a] + pre + values[v] }` for every combination, capping the
 	// number of results at `max` and the total number of characters at `maxLength`.
 	// This is the one place output grows, so bounding it here keeps the single
 	// accumulator - and therefore memory - flat regardless of how many brace groups
-	// are combined (CVE-2026-14257).
-	function combine(
-	  acc,
-	  pre,
-	  values,
-	  max,
-	  maxLength,
-	  dropEmpties
-	) {
+	// are combined (CVE-2026-14257). Each result built is a step, since `max` and
+	// `maxLength` bound one combination, not how many brace groups are combined.
+	function combine(acc, pre, values, max, maxLength, dropEmpties, budget) {
 	  var out = [];
 	  var length = 0;
-	  for (var a = 0; a < acc.length; a++) {
-	    for (var v = 0; v < values.length; v++) {
-	      if (out.length >= max) return out
-	      var expansion = acc[a] + pre + values[v];
-	      // Bash drops empty results at the top level. Skip them before they count
-	      // against `max`, so `max` bounds the number of *kept* results.
-	      if (dropEmpties && !expansion) continue
-	      if (length + expansion.length > maxLength) return out
+	  // Bash drops empty results at the top level, and they don't count against
+	  // `max`, so `max` bounds the number of *kept* results. Only an empty
+	  // `acc[a] + pre` can make one, so for those the empty values are skipped
+	  // without being visited. Visiting them one at a time let a set of empties
+	  // cost `acc.length * values.length` while keeping nothing.
+	  var nonEmpty;
+	  outer: for (var a = 0; a < acc.length; a++) {
+	    var prefix = acc[a] + pre;
+	    var vs = values;
+	    if (dropEmpties && !prefix) {
+	      if (!nonEmpty) nonEmpty = values.filter(Boolean);
+	      vs = nonEmpty;
+	    }
+	    for (var v = 0; v < vs.length; v++) {
+	      if (out.length >= max) break outer
+	      var expansion = prefix + vs[v];
+	      if (length + expansion.length > maxLength) break outer
 	      out.push(expansion);
 	      length += expansion.length;
 	    }
 	  }
+	  budget.remaining -= out.length;
 	  return out
 	}
 
 	// The expansion values of a single numeric (`1..5`) or alphabetic (`a..e..2`)
-	// sequence body.
-	function expandSequence(
-	  body,
-	  isAlphaSequence,
-	  max,
-	  maxLength
-	) {
+	// sequence body, or `undefined` if the step budget runs out generating them.
+	function expandSequence(body, isAlphaSequence, max, maxLength, budget) {
 	  var n = body.split(/\.\./);
 	  var N = [];
 	  // A sequence body always splits into two or three parts, but the compiler
@@ -81393,9 +81529,21 @@ function requireBraceExpansion$1 () {
 	    test = gte;
 	  }
 	  var pad = n.some(isPadded);
+	  // A padded value is built a character at a time to `width`, which the input
+	  // sets, so it costs one step per character: 64KB of
+	  // `('{' + '0'.repeat(100) + '..99999}').repeat(n)` took 7 seconds charged
+	  // one step per value.
+	  var cost = pad ? width : 1;
 
 	  var length = 0;
 	  for (var i = x; test(i, y) && N.length < max; i += incr) {
+	    // Each value is a step. `max` and `maxLength` bound one sequence, but a
+	    // chain of them still generated up to `max` values each, however few
+	    // combining could keep.
+	    budget.remaining -= cost;
+	    if (budget.remaining < 0) {
+	      return undefined
+	    }
 	    var c;
 	    if (isAlphaSequence) {
 	      c = String.fromCharCode(i);
@@ -81430,13 +81578,17 @@ function requireBraceExpansion$1 () {
 	  maxDepth,
 	  depth,
 	  maxRewrites,
+	  budget,
 	  isTop
 	) {
+	  // An overdraft here makes the first scan refuse, so `str` stays literal.
+	  budget.remaining -= CALL_STEPS;
+
 	  // Too deeply nested to keep following: treat the rest as literal, the same
 	  // way a group that cannot expand is already handled. Truncating rather than
 	  // throwing keeps expansion total, matching `max` and `maxLength`.
 	  if (depth > maxDepth) {
-	    return [str];
+	    return [str]
 	  }
 
 	  // Consume the string's top-level brace groups left to right, threading a
@@ -81456,17 +81608,40 @@ function requireBraceExpansion$1 () {
 	  var rewrites = 0;
 	  var dropEmpties = false;
 	  var firstGroup = true;
+	  // `str` with its unmatched `{` masked, once a scan has run into them
+	  var masked = str;
 
 	  for (;;) {
-	    const m = balanced('{', '}', str);
+	    const m = balancedWithBudget(str, masked, budget);
 
-	    // No brace set left: the rest of the string is literal.
+	    // No brace set left, or no step budget left to look for one: the rest of
+	    // the string is literal.
 	    if (!m) {
-	      return combine(acc, str, [''], max, maxLength, dropEmpties)
+	      return combine(acc, str, [''], max, maxLength, dropEmpties, budget)
+	    }
+	    if (m.unmatched) {
+	      masked = maskUnmatchedOpens(masked, budget);
 	    }
 
 	    // no need to expand pre, since it is guaranteed to be free of brace-sets
 	    const pre = m.pre;
+
+	    // This set and the rest of the string, literal: for a set that cannot
+	    // expand, and for one the step budget runs out on. Once it is overdrawn,
+	    // every set still being expanded, at every level, stays literal like this -
+	    // otherwise each level above would go on combining, and wrapping and
+	    // expanding again, results the budget was too small for.
+	    var literal = function () {
+	      return combine(
+	        acc,
+	        pre + '{' + m.body + '}' + m.post,
+	        [''],
+	        max,
+	        maxLength,
+	        dropEmpties,
+	        budget
+	      )
+	    };
 
 	    if (/\$$/.test(pre)) {
 	      acc = combine(
@@ -81475,35 +81650,37 @@ function requireBraceExpansion$1 () {
 	        [''],
 	        max,
 	        maxLength,
-	        dropEmpties && !m.post.length
+	        dropEmpties && !m.post.length,
+	        budget
 	      );
 	      firstGroup = false;
 	      if (!m.post.length) break
 	      str = m.post;
+	      masked = masked.slice(m.end + 1);
 	      continue
 	    }
 
 	    var isNumericSequence = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/.test(m.body);
-	    var isAlphaSequence = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/.test(m.body);
+	    var isAlphaSequence = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/.test(
+	      m.body
+	    );
 	    var isSequence = isNumericSequence || isAlphaSequence;
 	    var isOptions = m.body.indexOf(',') >= 0;
 	    if (!isSequence && !isOptions) {
 	      // {a},b}
-	      if (rewrites < maxRewrites && m.post.match(/,(?!,).*\}/)) {
+	      if (rewrites < maxRewrites && commaSetFollows(m.post, budget)) {
 	        rewrites++;
 	        str = m.pre + '{' + m.body + escClose + m.post;
+	        // Taking a `}` away never gives an unmatched `{` a partner, so what
+	        // is masked stays unmatched. The `{` it closed can be left without
+	        // one, and the next scan masks it.
+	        masked =
+	          masked.slice(0, m.end) + escClose + masked.slice(m.end + 1);
 	        isTop = true;
-	        continue;
+	        continue
 	      }
 	      // Nothing here expands, so the whole remaining string is literal.
-	      return combine(
-	        acc,
-	        pre + '{' + m.body + '}' + m.post,
-	        [''],
-	        max,
-	        maxLength,
-	        dropEmpties
-	      )
+	      return literal()
 	    }
 
 	    if (firstGroup) {
@@ -81513,25 +81690,57 @@ function requireBraceExpansion$1 () {
 
 	    var values;
 	    if (isSequence) {
-	      values = expandSequence(m.body, isAlphaSequence, max, maxLength);
+	      values = expandSequence(
+	        m.body,
+	        isAlphaSequence,
+	        max,
+	        maxLength,
+	        budget
+	      );
+	      if (!values) {
+	        return literal()
+	      }
 	    } else {
-	      var n = parseCommaParts(m.body);
+	      var n = parseCommaParts(m.body, budget);
+	      // The step budget ran out partway through the set.
+	      if (!n) {
+	        return literal()
+	      }
 	      if (n.length === 1 && n[0] !== undefined) {
 	        // x{{a,b}}y ==> x{a}y x{b}y
-	        n = expand(n[0], max, maxLength, maxDepth, depth + 1, maxRewrites, false).map(embrace);
+	        n = expand(
+	          n[0],
+	          max,
+	          maxLength,
+	          maxDepth,
+	          depth + 1,
+	          maxRewrites,
+	          budget,
+	          false
+	        ).map(embrace);
+	        // The step budget ran out expanding the set's only part.
+	        if (budget.remaining < 0) {
+	          return literal()
+	        }
 	        //XXX is this necessary? Can't seem to hit it in tests.
 	        /* c8 ignore start */
 	        if (n.length === 1) {
-	          acc = combine(
+	          var single = combine(
 	            acc,
 	            pre + n[0],
 	            [''],
 	            max,
 	            maxLength,
-	            dropEmpties && !m.post.length
+	            dropEmpties && !m.post.length,
+	            budget
 	          );
+	          if (budget.remaining < 0) {
+	            return literal()
+	          }
+	          acc = single;
 	          if (!m.post.length) break
 	          str = m.post;
+	          masked = masked.slice(m.end + 1);
 	          continue
 	        }
 	        /* c8 ignore stop */
@@ -81552,11 +81761,27 @@ function requireBraceExpansion$1 () {
 	      values = [];
 	      var valuesLength = 0;
 	      outer: for (var j = 0; j < n.length; j++) {
-	        var expanded = expand(n[j], max, maxLength, maxDepth, depth + 1, maxRewrites, false);
+	        var expanded = expand(
+	          n[j],
+	          max,
+	          maxLength,
+	          maxDepth,
+	          depth + 1,
+	          maxRewrites,
+	          budget,
+	          false
+	        );
+	        // The step budget ran out expanding a member.
+	        if (budget.remaining < 0) {
+	          return literal()
+	        }
 	        for (var k = 0; k < expanded.length; k++) {
 	          var v = expanded[k];
 	          if (dropsEmpties && !v) continue
-	          if (values.length >= max || valuesLength + v.length > maxLength) {
+	          if (
+	            values.length >= max ||
+	            valuesLength + v.length > maxLength
+	          ) {
 	            break outer
 	          }
 	          values.push(v);
@@ -81565,9 +81790,23 @@ function requireBraceExpansion$1 () {
 	      }
 	    }
 
-	    acc = combine(acc, pre, values, max, maxLength, dropEmpties && !m.post.length);
+	    var next = combine(
+	      acc,
+	      pre,
+	      values,
+	      max,
+	      maxLength,
+	      dropEmpties && !m.post.length,
+	      budget
+	    );
+	    // The step budget ran out combining the set's values in.
+	    if (budget.remaining < 0) {
+	      return literal()
+	    }
+	    acc = next;
 	    if (!m.post.length) break
 	    str = m.post;
+	    masked = masked.slice(m.end + 1);
 	  }
 
 	  return acc
@@ -85886,10 +86125,10 @@ function _filter(eachfn, coll, iteratee, callback) {
  * }
  *
  */
-function filter (coll, iteratee, callback) {
+function filter$1 (coll, iteratee, callback) {
     return _filter(eachOf$1, coll, iteratee, callback)
 }
-var filter$1 = awaitify(filter, 3);
+var filter$1$1 = awaitify(filter$1, 3);
 
 /**
  * The same as [`filter`]{@link module:Collections.filter} but runs a maximum of `limit` async operations at a
@@ -88701,7 +88940,7 @@ var index = {
     every: every$1$1,
     everyLimit: everyLimit$1,
     everySeries: everySeries$1,
-    filter: filter$1,
+    filter: filter$1$1,
     filterLimit: filterLimit$1,
     filterSeries: filterSeries$1,
     forever: forever$1,
@@ -88771,7 +89010,7 @@ var index = {
     inject: reduce$1,
     foldl: reduce$1,
     foldr: reduceRight,
-    select: filter$1,
+    select: filter$1$1,
     selectLimit: filterLimit$1,
     selectSeries: filterSeries$1,
     wrapSync: asyncify,
@@ -88819,7 +89058,7 @@ var async = /*#__PURE__*/Object.freeze({
     every: every$1$1,
     everyLimit: everyLimit$1,
     everySeries: everySeries$1,
-    filter: filter$1,
+    filter: filter$1$1,
     filterLimit: filterLimit$1,
     filterSeries: filterSeries$1,
     find: detect$1,
@@ -88864,7 +89103,7 @@ var async = /*#__PURE__*/Object.freeze({
     rejectSeries: rejectSeries$1,
     retry: retry$1,
     retryable: retryable,
-    select: filter$1,
+    select: filter$1$1,
     selectLimit: filterLimit$1,
     selectSeries: filterSeries$1,
     seq: seq,
@@ -89870,12 +90109,12 @@ function requireGracefulFs () {
 	return gracefulFs;
 }
 
-var isStream_1;
-var hasRequiredIsStream;
+var isStream_1$1;
+var hasRequiredIsStream$1;
 
-function requireIsStream () {
-	if (hasRequiredIsStream) return isStream_1;
-	hasRequiredIsStream = 1;
+function requireIsStream$1 () {
+	if (hasRequiredIsStream$1) return isStream_1$1;
+	hasRequiredIsStream$1 = 1;
 
 	const isStream = stream =>
 		stream !== null &&
@@ -89902,8 +90141,8 @@ function requireIsStream () {
 		isStream.duplex(stream) &&
 		typeof stream._transform === 'function';
 
-	isStream_1 = isStream;
-	return isStream_1;
+	isStream_1$1 = isStream;
+	return isStream_1$1;
 }
 
 var readable$1 = {exports: {}};
@@ -92787,13 +93026,13 @@ function requireLazystream () {
  * Released under the MIT License.
  */
 
-var normalizePath;
+var normalizePath$1;
 var hasRequiredNormalizePath;
 
 function requireNormalizePath () {
-	if (hasRequiredNormalizePath) return normalizePath;
+	if (hasRequiredNormalizePath) return normalizePath$1;
 	hasRequiredNormalizePath = 1;
-	normalizePath = function(path, stripTrailing) {
+	normalizePath$1 = function(path, stripTrailing) {
 	  if (typeof path !== 'string') {
 	    throw new TypeError('expected path to be a string');
 	  }
@@ -92821,7 +93060,7 @@ function requireNormalizePath () {
 	  }
 	  return prefix + segs.join('/');
 	};
-	return normalizePath;
+	return normalizePath$1;
 }
 
 /**
@@ -104351,11 +104590,11 @@ function requireBraceExpansion () {
 
 	braceExpansion = expandTop;
 
-	var escSlash = '\0SLASH'+Math.random()+'\0';
-	var escOpen = '\0OPEN'+Math.random()+'\0';
-	var escClose = '\0CLOSE'+Math.random()+'\0';
-	var escComma = '\0COMMA'+Math.random()+'\0';
-	var escPeriod = '\0PERIOD'+Math.random()+'\0';
+	var escSlash = '\0SLASH' + Math.random().toFixed(16) + '\0';
+	var escOpen = '\0OPEN' + Math.random().toFixed(16) + '\0';
+	var escClose = '\0CLOSE' + Math.random().toFixed(16) + '\0';
+	var escComma = '\0COMMA' + Math.random().toFixed(16) + '\0';
+	var escPeriod = '\0PERIOD' + Math.random().toFixed(16) + '\0';
 
 	var EXPANSION_MAX = 100000;
 
@@ -104391,28 +104630,56 @@ function requireBraceExpansion () {
 	// times the scan may restart. Real `{a},b}` input needs a handful.
 	var EXPANSION_MAX_REWRITES = 1000;
 
+	// `EXPANSION_MAX_STEPS` bounds the work one `expandTop` call does, which `max`,
+	// `maxLength` and `maxDepth` don't: nested sets are rescanned at every level
+	// and chained groups each rebuild up to `max` results, so 2KB of input could
+	// block the event loop for over 30 seconds. Each character scanned, result
+	// built and sequence value generated is a step, and each `expand` call costs
+	// `CALL_STEPS` more. Past the budget, the set being expanded and everything
+	// after it stay literal. A glob needs a few hundred steps, and nesting all the
+	// way to `EXPANSION_MAX_DEPTH` about 4M.
+	var EXPANSION_MAX_STEPS = 20000000;
+
+	// What one `expand` call costs on top of what it scans and builds. Setting
+	// one up takes about as long as scanning 16 characters, and a set whose
+	// results are wrapped to be expanded again makes one call per result, each
+	// scanning and building next to nothing: 64KB of
+	// `('{{' + ','.repeat(316) + '}{' + ','.repeat(316) + '}}').repeat(n)` made
+	// 4M such calls, which spent the budget three times as slowly as anything
+	// else.
+	var CALL_STEPS = 16;
+
 	function numeric(str) {
-	  return parseInt(str, 10) == str
-	    ? parseInt(str, 10)
-	    : str.charCodeAt(0);
+	  return parseInt(str, 10) == str ? parseInt(str, 10) : str.charCodeAt(0)
 	}
 
 	function escapeBraces(str) {
-	  return str.split('\\\\').join(escSlash)
-	            .split('\\{').join(escOpen)
-	            .split('\\}').join(escClose)
-	            .split('\\,').join(escComma)
-	            .split('\\.').join(escPeriod);
+	  return str
+	    .split('\\\\')
+	    .join(escSlash)
+	    .split('\\{')
+	    .join(escOpen)
+	    .split('\\}')
+	    .join(escClose)
+	    .split('\\,')
+	    .join(escComma)
+	    .split('\\.')
+	    .join(escPeriod)
 	}
 
 	function unescapeBraces(str) {
-	  return str.split(escSlash).join('\\')
-	            .split(escOpen).join('{')
-	            .split(escClose).join('}')
-	            .split(escComma).join(',')
-	            .split(escPeriod).join('.');
+	  return str
+	    .split(escSlash)
+	    .join('\\')
+	    .split(escOpen)
+	    .join('{')
+	    .split(escClose)
+	    .join('}')
+	    .split(escComma)
+	    .join(',')
+	    .split(escPeriod)
+	    .join('.')
 	}
-
 
 	// Like `target.push(...items)` but doesn't overflow the stack
 	function pushAll(target, items) {
@@ -104421,10 +104688,96 @@ function requireBraceExpansion () {
 	  }
 	}
 
+	// `budget` is `{ remaining }`, one counter shared by every level and group of
+	// an `expandTop` call, so the bound holds for the call as a whole.
+	//
+	// `balanced`, run on `masked` (see `maskUnmatchedOpens`), sliced from `str`
+	// and charged for the characters it walks: up to the group's `}`, or the
+	// whole string when there is no match or unmatched `{` come first, which
+	// `unmatched` then flags for masking. Once a call overdraws the budget, it
+	// and every later one return undefined, so the rest stays literal.
+	function balancedWithBudget(str, masked, budget) {
+	  if (budget.remaining < 0) {
+	    return undefined
+	  }
+	  var r = balanced.range('{', '}', masked);
+	  var unmatched = r !== undefined && masked.indexOf('{') < r[0];
+	  budget.remaining -= r && !unmatched ? r[1] + 1 : str.length;
+	  if (!r || budget.remaining < 0) {
+	    return undefined
+	  }
+	  return {
+	    end: r[1],
+	    pre: str.slice(0, r[0]),
+	    body: str.slice(r[0] + 1, r[1]),
+	    post: str.slice(r[1] + 1),
+	    unmatched: unmatched,
+	  }
+	}
+
+	// `masked` with every `{` that has no matching `}` swapped for a `\0`, which
+	// keeps the length, so a scan of it still lines up with the string it was
+	// made from. Such a `{` is literal either way, but `balanced` only learns that
+	// one is unmatched by reading to the end of the string, so with one at the
+	// head of every group (`'{a,{b,c}'.repeat(n)`) each scan read the rest of the
+	// input. That was quadratic, and once the step budget charged for it, it ran
+	// out partway through and left the rest literal. A scan of the masked copy
+	// stops at the group's `}`. It is one pass, charged as such.
+	function maskUnmatchedOpens(masked, budget) {
+	  budget.remaining -= masked.length;
+	  var open = [];
+	  for (var i = 0; i < masked.length; i++) {
+	    var c = masked.charCodeAt(i);
+	    if (c === 0x7b) {
+	      open.push(i);
+	    } else if (c === 0x7d && open.length) {
+	      open.pop();
+	    }
+	  }
+	  var out = '';
+	  var last = 0;
+	  for (var j = 0; j < open.length; j++) {
+	    out += masked.slice(last, open[j]) + '\0';
+	    last = open[j] + 1;
+	  }
+	  return out + masked.slice(last)
+	}
+
+	// Whether `str` has a `,` not followed by another `,`, with a `}` after it on
+	// the same line - what `/,(?!,).*\}/.test(str)` asks, answered in one pass from
+	// the end. The regex tries every `,` and backtracks through the rest of its
+	// line from each, which is quadratic, and the `{a},b}` rewrite asks again on
+	// every pass. Like a scan, it is charged for the whole string and refused if
+	// that overdraws the budget.
+	function commaSetFollows(str, budget) {
+	  budget.remaining -= str.length;
+	  if (budget.remaining < 0) {
+	    return false
+	  }
+	  // Whether a `}` follows the current position before the line ends
+	  var close = false;
+	  for (var i = str.length - 1; i >= 0; i--) {
+	    var c = str.charCodeAt(i);
+	    if (c === 0x7d) {
+	      close = true;
+	    } else if (c === 0x0a || c === 0x0d || c === 0x2028 || c === 0x2029) {
+	      // A line terminator, which `.` does not match
+	      close = false;
+	    } else if (c === 0x2c && close && str.charCodeAt(i + 1) !== 0x2c) {
+	      return true
+	    }
+	  }
+	  return false
+	}
+
 	// Basically just str.split(","), but handling cases
 	// where we have nested braced sections, which should be
 	// treated as individual members, like {a,{b,c},d}
-	function parseCommaParts(str) {
+	//
+	// Returns `undefined` if the step budget runs out before the whole set is
+	// split, since splitting what is left on every comma would tear apart the
+	// nested sets it still holds.
+	function parseCommaParts(str, budget) {
 	  var parts = [];
 
 	  // Walk the brace groups iteratively. Recursing on `post` once per group let a
@@ -104436,13 +104789,18 @@ function requireBraceExpansion () {
 	  var carry = '';
 
 	  for (;;) {
-	    var m = balanced('{', '}', str);
+	    // A set's body holds no unmatched `{`, so there is nothing to mask.
+	    var m = balancedWithBudget(str, str, budget);
+
+	    if (budget.remaining < 0) {
+	      return undefined
+	    }
 
 	    if (!m) {
 	      var tail = str.split(',');
 	      tail[0] = carry + tail[0];
 	      pushAll(parts, tail);
-	      return parts;
+	      return parts
 	    }
 
 	    var pre = m.pre;
@@ -104451,11 +104809,11 @@ function requireBraceExpansion () {
 	    var p = pre.split(',');
 
 	    p[0] = carry + p[0];
-	    p[p.length-1] += '{' + body + '}';
+	    p[p.length - 1] += '{' + body + '}';
 
 	    if (!post.length) {
 	      pushAll(parts, p);
-	      return parts;
+	      return parts
 	    }
 
 	    carry = p.pop();
@@ -104464,15 +104822,24 @@ function requireBraceExpansion () {
 	  }
 	}
 
+	// An option that is left out or null, or that is NaN, gets its default. Every
+	// comparison against NaN is false, so a NaN bound would never be reached:
+	// `{ maxSteps: NaN }` let 15KB of input block the event loop for 16 seconds,
+	// and `{ maxDepth: NaN }` overflowed the stack again (CVE-2026-102278). Pass
+	// `Infinity` to lift a bound.
+	function bound(value, fallback) {
+	  return value == null || isNaN(value) ? fallback : value
+	}
+
 	function expandTop(str, options) {
-	  if (!str)
-	    return [];
+	  if (!str) return []
 
 	  options = options || {};
-	  var max = options.max == null ? EXPANSION_MAX : options.max;
-	  var maxLength = options.maxLength == null ? EXPANSION_MAX_LENGTH : options.maxLength;
-	  var maxDepth = options.maxDepth == null ? EXPANSION_MAX_DEPTH : options.maxDepth;
-	  var maxRewrites = options.maxRewrites == null ? EXPANSION_MAX_REWRITES : options.maxRewrites;
+	  var max = bound(options.max, EXPANSION_MAX);
+	  var maxLength = bound(options.maxLength, EXPANSION_MAX_LENGTH);
+	  var maxDepth = bound(options.maxDepth, EXPANSION_MAX_DEPTH);
+	  var maxRewrites = bound(options.maxRewrites, EXPANSION_MAX_REWRITES);
+	  var maxSteps = bound(options.maxSteps, EXPANSION_MAX_STEPS);
 
 	  // I don't know why Bash 4.3 does this, but it does.
 	  // Anything starting with {} will have the first two bytes preserved
@@ -104484,61 +104851,69 @@ function requireBraceExpansion () {
 	    str = '\\{\\}' + str.substr(2);
 	  }
 
-	  return expand(escapeBraces(str), max, maxLength, maxDepth, 0, maxRewrites, true).map(unescapeBraces);
+	  return expand(
+	    escapeBraces(str),
+	    max,
+	    maxLength,
+	    maxDepth,
+	    0,
+	    maxRewrites,
+	    { remaining: maxSteps },
+	    true
+	  ).map(unescapeBraces)
 	}
 
 	function embrace(str) {
-	  return '{' + str + '}';
+	  return '{' + str + '}'
 	}
 	function isPadded(el) {
-	  return /^-?0\d/.test(el);
+	  return /^-?0\d/.test(el)
 	}
 
 	function lte(i, y) {
-	  return i <= y;
+	  return i <= y
 	}
 	function gte(i, y) {
-	  return i >= y;
+	  return i >= y
 	}
 
 	// Build `{ acc[a] + pre + values[v] }` for every combination, capping the
 	// number of results at `max` and the total number of characters at `maxLength`.
 	// This is the one place output grows, so bounding it here keeps the single
 	// accumulator - and therefore memory - flat regardless of how many brace groups
-	// are combined (CVE-2026-14257).
-	function combine(
-	  acc,
-	  pre,
-	  values,
-	  max,
-	  maxLength,
-	  dropEmpties
-	) {
+	// are combined (CVE-2026-14257). Each result built is a step, since `max` and
+	// `maxLength` bound one combination, not how many brace groups are combined.
+	function combine(acc, pre, values, max, maxLength, dropEmpties, budget) {
 	  var out = [];
 	  var length = 0;
-	  for (var a = 0; a < acc.length; a++) {
-	    for (var v = 0; v < values.length; v++) {
-	      if (out.length >= max) return out
-	      var expansion = acc[a] + pre + values[v];
-	      // Bash drops empty results at the top level. Skip them before they count
-	      // against `max`, so `max` bounds the number of *kept* results.
-	      if (dropEmpties && !expansion) continue
-	      if (length + expansion.length > maxLength) return out
+	  // Bash drops empty results at the top level, and they don't count against
+	  // `max`, so `max` bounds the number of *kept* results. Only an empty
+	  // `acc[a] + pre` can make one, so for those the empty values are skipped
+	  // without being visited. Visiting them one at a time let a set of empties
+	  // cost `acc.length * values.length` while keeping nothing.
+	  var nonEmpty;
+	  outer: for (var a = 0; a < acc.length; a++) {
+	    var prefix = acc[a] + pre;
+	    var vs = values;
+	    if (dropEmpties && !prefix) {
+	      if (!nonEmpty) nonEmpty = values.filter(Boolean);
+	      vs = nonEmpty;
+	    }
+	    for (var v = 0; v < vs.length; v++) {
+	      if (out.length >= max) break outer
+	      var expansion = prefix + vs[v];
+	      if (length + expansion.length > maxLength) break outer
 	      out.push(expansion);
 	      length += expansion.length;
 	    }
 	  }
+	  budget.remaining -= out.length;
 	  return out
 	}
 
 	// The expansion values of a single numeric (`1..5`) or alphabetic (`a..e..2`)
-	// sequence body.
-	function expandSequence(
-	  body,
-	  isAlphaSequence,
-	  max,
-	  maxLength
-	) {
+	// sequence body, or `undefined` if the step budget runs out generating them.
+	function expandSequence(body, isAlphaSequence, max, maxLength, budget) {
 	  var n = body.split(/\.\./);
 	  var N = [];
 	  // A sequence body always splits into two or three parts, but the compiler
@@ -104562,9 +104937,21 @@ function requireBraceExpansion () {
 	    test = gte;
 	  }
 	  var pad = n.some(isPadded);
+	  // A padded value is built a character at a time to `width`, which the input
+	  // sets, so it costs one step per character: 64KB of
+	  // `('{' + '0'.repeat(100) + '..99999}').repeat(n)` took 7 seconds charged
+	  // one step per value.
+	  var cost = pad ? width : 1;
 
 	  var length = 0;
 	  for (var i = x; test(i, y) && N.length < max; i += incr) {
+	    // Each value is a step. `max` and `maxLength` bound one sequence, but a
+	    // chain of them still generated up to `max` values each, however few
+	    // combining could keep.
+	    budget.remaining -= cost;
+	    if (budget.remaining < 0) {
+	      return undefined
+	    }
 	    var c;
 	    if (isAlphaSequence) {
 	      c = String.fromCharCode(i);
@@ -104599,13 +104986,17 @@ function requireBraceExpansion () {
 	  maxDepth,
 	  depth,
 	  maxRewrites,
+	  budget,
 	  isTop
 	) {
+	  // An overdraft here makes the first scan refuse, so `str` stays literal.
+	  budget.remaining -= CALL_STEPS;
+
 	  // Too deeply nested to keep following: treat the rest as literal, the same
 	  // way a group that cannot expand is already handled. Truncating rather than
 	  // throwing keeps expansion total, matching `max` and `maxLength`.
 	  if (depth > maxDepth) {
-	    return [str];
+	    return [str]
 	  }
 
 	  // Consume the string's top-level brace groups left to right, threading a
@@ -104625,17 +105016,40 @@ function requireBraceExpansion () {
 	  var rewrites = 0;
 	  var dropEmpties = false;
 	  var firstGroup = true;
+	  // `str` with its unmatched `{` masked, once a scan has run into them
+	  var masked = str;
 
 	  for (;;) {
-	    const m = balanced('{', '}', str);
+	    const m = balancedWithBudget(str, masked, budget);
 
-	    // No brace set left: the rest of the string is literal.
+	    // No brace set left, or no step budget left to look for one: the rest of
+	    // the string is literal.
 	    if (!m) {
-	      return combine(acc, str, [''], max, maxLength, dropEmpties)
+	      return combine(acc, str, [''], max, maxLength, dropEmpties, budget)
+	    }
+	    if (m.unmatched) {
+	      masked = maskUnmatchedOpens(masked, budget);
 	    }
 
 	    // no need to expand pre, since it is guaranteed to be free of brace-sets
 	    const pre = m.pre;
+
+	    // This set and the rest of the string, literal: for a set that cannot
+	    // expand, and for one the step budget runs out on. Once it is overdrawn,
+	    // every set still being expanded, at every level, stays literal like this -
+	    // otherwise each level above would go on combining, and wrapping and
+	    // expanding again, results the budget was too small for.
+	    var literal = function () {
+	      return combine(
+	        acc,
+	        pre + '{' + m.body + '}' + m.post,
+	        [''],
+	        max,
+	        maxLength,
+	        dropEmpties,
+	        budget
+	      )
+	    };
 
 	    if (/\$$/.test(pre)) {
 	      acc = combine(
@@ -104644,35 +105058,37 @@ function requireBraceExpansion () {
 	        [''],
 	        max,
 	        maxLength,
-	        dropEmpties && !m.post.length
+	        dropEmpties && !m.post.length,
+	        budget
 	      );
 	      firstGroup = false;
 	      if (!m.post.length) break
 	      str = m.post;
+	      masked = masked.slice(m.end + 1);
 	      continue
 	    }
 
 	    var isNumericSequence = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/.test(m.body);
-	    var isAlphaSequence = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/.test(m.body);
+	    var isAlphaSequence = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/.test(
+	      m.body
+	    );
 	    var isSequence = isNumericSequence || isAlphaSequence;
 	    var isOptions = m.body.indexOf(',') >= 0;
 	    if (!isSequence && !isOptions) {
 	      // {a},b}
-	      if (rewrites < maxRewrites && m.post.match(/,(?!,).*\}/)) {
+	      if (rewrites < maxRewrites && commaSetFollows(m.post, budget)) {
 	        rewrites++;
 	        str = m.pre + '{' + m.body + escClose + m.post;
+	        // Taking a `}` away never gives an unmatched `{` a partner, so what
+	        // is masked stays unmatched. The `{` it closed can be left without
+	        // one, and the next scan masks it.
+	        masked =
+	          masked.slice(0, m.end) + escClose + masked.slice(m.end + 1);
 	        isTop = true;
-	        continue;
+	        continue
 	      }
 	      // Nothing here expands, so the whole remaining string is literal.
-	      return combine(
-	        acc,
-	        pre + '{' + m.body + '}' + m.post,
-	        [''],
-	        max,
-	        maxLength,
-	        dropEmpties
-	      )
+	      return literal()
 	    }
 
 	    if (firstGroup) {
@@ -104682,25 +105098,57 @@ function requireBraceExpansion () {
 
 	    var values;
 	    if (isSequence) {
-	      values = expandSequence(m.body, isAlphaSequence, max, maxLength);
+	      values = expandSequence(
+	        m.body,
+	        isAlphaSequence,
+	        max,
+	        maxLength,
+	        budget
+	      );
+	      if (!values) {
+	        return literal()
+	      }
 	    } else {
-	      var n = parseCommaParts(m.body);
+	      var n = parseCommaParts(m.body, budget);
+	      // The step budget ran out partway through the set.
+	      if (!n) {
+	        return literal()
+	      }
 	      if (n.length === 1 && n[0] !== undefined) {
 	        // x{{a,b}}y ==> x{a}y x{b}y
-	        n = expand(n[0], max, maxLength, maxDepth, depth + 1, maxRewrites, false).map(embrace);
+	        n = expand(
+	          n[0],
+	          max,
+	          maxLength,
+	          maxDepth,
+	          depth + 1,
+	          maxRewrites,
+	          budget,
+	          false
+	        ).map(embrace);
+	        // The step budget ran out expanding the set's only part.
+	        if (budget.remaining < 0) {
+	          return literal()
+	        }
 	        //XXX is this necessary? Can't seem to hit it in tests.
 	        /* c8 ignore start */
 	        if (n.length === 1) {
-	          acc = combine(
+	          var single = combine(
 	            acc,
 	            pre + n[0],
 	            [''],
 	            max,
 	            maxLength,
-	            dropEmpties && !m.post.length
+	            dropEmpties && !m.post.length,
+	            budget
 	          );
+	          if (budget.remaining < 0) {
+	            return literal()
+	          }
+	          acc = single;
 	          if (!m.post.length) break
 	          str = m.post;
+	          masked = masked.slice(m.end + 1);
 	          continue
 	        }
 	        /* c8 ignore stop */
@@ -104721,11 +105169,27 @@ function requireBraceExpansion () {
 	      values = [];
 	      var valuesLength = 0;
 	      outer: for (var j = 0; j < n.length; j++) {
-	        var expanded = expand(n[j], max, maxLength, maxDepth, depth + 1, maxRewrites, false);
+	        var expanded = expand(
+	          n[j],
+	          max,
+	          maxLength,
+	          maxDepth,
+	          depth + 1,
+	          maxRewrites,
+	          budget,
+	          false
+	        );
+	        // The step budget ran out expanding a member.
+	        if (budget.remaining < 0) {
+	          return literal()
+	        }
 	        for (var k = 0; k < expanded.length; k++) {
 	          var v = expanded[k];
 	          if (dropsEmpties && !v) continue
-	          if (values.length >= max || valuesLength + v.length > maxLength) {
+	          if (
+	            values.length >= max ||
+	            valuesLength + v.length > maxLength
+	          ) {
 	            break outer
 	          }
 	          values.push(v);
@@ -104734,9 +105198,23 @@ function requireBraceExpansion () {
 	      }
 	    }
 
-	    acc = combine(acc, pre, values, max, maxLength, dropEmpties && !m.post.length);
+	    var next = combine(
+	      acc,
+	      pre,
+	      values,
+	      max,
+	      maxLength,
+	      dropEmpties && !m.post.length,
+	      budget
+	    );
+	    // The step budget ran out combining the set's values in.
+	    if (budget.remaining < 0) {
+	      return literal()
+	    }
+	    acc = next;
 	    if (!m.post.length) break
 	    str = m.post;
+	    masked = masked.slice(m.end + 1);
 	  }
 
 	  return acc
@@ -104744,17 +105222,17 @@ function requireBraceExpansion () {
 	return braceExpansion;
 }
 
-var assertValidPattern = {};
+var assertValidPattern$1 = {};
 
 var hasRequiredAssertValidPattern;
 
 function requireAssertValidPattern () {
-	if (hasRequiredAssertValidPattern) return assertValidPattern;
+	if (hasRequiredAssertValidPattern) return assertValidPattern$1;
 	hasRequiredAssertValidPattern = 1;
-	Object.defineProperty(assertValidPattern, "__esModule", { value: true });
-	assertValidPattern.assertValidPattern = void 0;
+	Object.defineProperty(assertValidPattern$1, "__esModule", { value: true });
+	assertValidPattern$1.assertValidPattern = void 0;
 	const MAX_PATTERN_LENGTH = 1024 * 64;
-	const assertValidPattern$1 = (pattern) => {
+	const assertValidPattern = (pattern) => {
 	    if (typeof pattern !== 'string') {
 	        throw new TypeError('invalid pattern');
 	    }
@@ -104762,9 +105240,9 @@ function requireAssertValidPattern () {
 	        throw new TypeError('pattern is too long');
 	    }
 	};
-	assertValidPattern.assertValidPattern = assertValidPattern$1;
+	assertValidPattern$1.assertValidPattern = assertValidPattern;
 	
-	return assertValidPattern;
+	return assertValidPattern$1;
 }
 
 var ast = {};
@@ -113069,7 +113547,7 @@ function requireArchiverUtils () {
 	hasRequiredArchiverUtils = 1;
 	var fs = requireGracefulFs();
 	var path = path__default;
-	var isStream = requireIsStream();
+	var isStream = requireIsStream$1();
 	var lazystream = requireLazystream();
 	var normalizePath = requireNormalizePath();
 	var defaults = requireDefaults();
@@ -115050,6 +115528,42 @@ function requireZipArchiveEntry () {
 
 var archiveOutputStream = {exports: {}};
 
+var isStream_1;
+var hasRequiredIsStream;
+
+function requireIsStream () {
+	if (hasRequiredIsStream) return isStream_1;
+	hasRequiredIsStream = 1;
+
+	const isStream = stream =>
+		stream !== null &&
+		typeof stream === 'object' &&
+		typeof stream.pipe === 'function';
+
+	isStream.writable = stream =>
+		isStream(stream) &&
+		stream.writable !== false &&
+		typeof stream._write === 'function' &&
+		typeof stream._writableState === 'object';
+
+	isStream.readable = stream =>
+		isStream(stream) &&
+		stream.readable !== false &&
+		typeof stream._read === 'function' &&
+		typeof stream._readableState === 'object';
+
+	isStream.duplex = stream =>
+		isStream.writable(stream) &&
+		isStream.readable(stream);
+
+	isStream.transform = stream =>
+		isStream.duplex(stream) &&
+		typeof stream._transform === 'function';
+
+	isStream_1 = isStream;
+	return isStream_1;
+}
+
 var util = {exports: {}};
 
 /**
@@ -115217,14 +115731,14 @@ function requireArchiveOutputStream () {
 
 var zipArchiveOutputStream = {exports: {}};
 
-var crc32 = {};
+var crc32$1 = {};
 
 /*! crc32.js (C) 2014-present SheetJS -- http://sheetjs.com */
 
 var hasRequiredCrc32;
 
 function requireCrc32 () {
-	if (hasRequiredCrc32) return crc32;
+	if (hasRequiredCrc32) return crc32$1;
 	hasRequiredCrc32 = 1;
 	(function (exports) {
 		(function (factory) {
@@ -115330,8 +115844,8 @@ function requireCrc32 () {
 		// $FlowIgnore
 		CRC32.str = crc32_str;
 		})); 
-	} (crc32));
-	return crc32;
+	} (crc32$1));
+	return crc32$1;
 }
 
 /**
@@ -120249,7 +120763,7 @@ const mimeTypes = {
  * Gets the MIME type for a file based on its extension
  */
 function getMimeType(filePath) {
-    const ext = path$2.extname(filePath).toLowerCase();
+    const ext = path$3.extname(filePath).toLowerCase();
     return mimeTypes[ext] || 'application/octet-stream';
 }
 
@@ -120275,7 +120789,7 @@ function uploadArtifact(name, files, rootDirectory, options) {
             if (!fs.existsSync(files[0])) {
                 throw new FilesNotFoundError(files);
             }
-            artifactFileName = path$2.basename(files[0]);
+            artifactFileName = path$3.basename(files[0]);
             name = artifactFileName;
         }
         validateArtifactName(name);
@@ -122913,8 +123427,8 @@ function withCustomRequest(customRequest) {
 
 // pkg/dist-src/is-jwt.js
 var b64url = "(?:[a-zA-Z0-9_-]+)";
-var sep = "\\.";
-var jwtRE = new RegExp(`^${b64url}${sep}${b64url}${sep}${b64url}$`);
+var sep$1 = "\\.";
+var jwtRE = new RegExp(`^${b64url}${sep$1}${b64url}${sep$1}${b64url}$`);
 var isJWT = jwtRE.test.bind(jwtRE);
 
 // pkg/dist-src/auth.js
@@ -125650,14 +126164,14 @@ paginateRest.VERSION = VERSION$2;
 
 new Context();
 const baseUrl = getApiBaseUrl();
-const defaults = {
+const defaults$1 = {
     baseUrl,
     request: {
         agent: getProxyAgent(baseUrl),
         fetch: getProxyFetch(baseUrl)
     }
 };
-const GitHub = Octokit.plugin(restEndpointMethods, paginateRest).defaults(defaults);
+const GitHub = Octokit.plugin(restEndpointMethods, paginateRest).defaults(defaults$1);
 /**
  * Convience function to correctly format Octokit Options to pass into the constructor.
  *
@@ -136092,7 +136606,7 @@ function streamExtractExternal(url_1, directory_1) {
         if (rawName) {
             // Sanitize fileName to prevent path traversal attacks
             // Use path.basename to extract only the filename component
-            fileName = path$2.basename(decodeURIComponent(rawName.trim()));
+            fileName = path$3.basename(decodeURIComponent(rawName.trim()));
         }
         debug$3(`Content-Type: ${contentType}, mimeType: ${mimeType}, urlEndsWithZip: ${urlEndsWithZip}, isZip: ${isZip}, skipDecompress: ${skipDecompress}`);
         debug$3(`Content-Disposition: ${contentDisposition}, fileName: ${fileName}`);
@@ -136135,7 +136649,7 @@ function streamExtractExternal(url_1, directory_1) {
             }
             else {
                 // Save raw file without extracting
-                const filePath = path$2.join(directory, fileName);
+                const filePath = path$3.join(directory, fileName);
                 const writeStream = fs.createWriteStream(filePath);
                 info(`Downloading raw file (non-zip) to: ${filePath}`);
                 passThrough.pipe(writeStream).on('close', onClose).on('error', onError);
@@ -137913,7 +138427,7 @@ var __awaiter$3 = (undefined && undefined.__awaiter) || function (thisArg, _argu
 function getArtifactPublic(artifactName, workflowRunId, repositoryOwner, repositoryName, token) {
     return __awaiter$3(this, void 0, void 0, function* () {
         var _a;
-        const [retryOpts, requestOpts] = getRetryOptions(defaults);
+        const [retryOpts, requestOpts] = getRetryOptions(defaults$1);
         const opts = {
             log: undefined,
             userAgent: getUserAgentString$1(),
@@ -138001,7 +138515,7 @@ var __awaiter$2 = (undefined && undefined.__awaiter) || function (thisArg, _argu
 function deleteArtifactPublic(artifactName, workflowRunId, repositoryOwner, repositoryName, token) {
     return __awaiter$2(this, void 0, void 0, function* () {
         var _a;
-        const [retryOpts, requestOpts] = getRetryOptions(defaults);
+        const [retryOpts, requestOpts] = getRetryOptions(defaults$1);
         const opts = {
             log: undefined,
             userAgent: getUserAgentString$1(),
@@ -138071,7 +138585,7 @@ function listArtifactsPublic(workflowRunId_1, repositoryOwner_1, repositoryName_
     return __awaiter$1(this, arguments, void 0, function* (workflowRunId, repositoryOwner, repositoryName, token, latest = false) {
         info(`Fetching artifact list for workflow run ${workflowRunId} in repository ${repositoryOwner}/${repositoryName}`);
         let artifacts = [];
-        const [retryOpts, requestOpts] = getRetryOptions(defaults);
+        const [retryOpts, requestOpts] = getRetryOptions(defaults$1);
         const opts = {
             log: undefined,
             userAgent: getUserAgentString$1(),
@@ -138319,6 +138833,4595 @@ If the error persists, please check whether Actions and API requests are operati
     }
 }
 
+function isStream(stream, {checkOpen = true} = {}) {
+	return stream !== null
+		&& typeof stream === 'object'
+		&& (stream.writable || stream.readable || !checkOpen || (stream.writable === undefined && stream.readable === undefined))
+		&& typeof stream.pipe === 'function';
+}
+
+const MAX_PATTERN_LENGTH = 1024 * 64;
+const assertValidPattern = (pattern) => {
+    if (typeof pattern !== 'string') {
+        throw new TypeError('invalid pattern');
+    }
+    if (pattern.length > MAX_PATTERN_LENGTH) {
+        throw new TypeError('pattern is too long');
+    }
+};
+
+// translate the various posix character classes into unicode properties
+// this works across all unicode locales
+// { <posix class>: [<translation>, /u flag required, negated]
+const posixClasses = {
+    '[:alnum:]': ['\\p{L}\\p{Nl}\\p{Nd}', true],
+    '[:alpha:]': ['\\p{L}\\p{Nl}', true],
+    '[:ascii:]': ['\\x' + '00-\\x' + '7f', false],
+    '[:blank:]': ['\\p{Zs}\\t', true],
+    '[:cntrl:]': ['\\p{Cc}', true],
+    '[:digit:]': ['\\p{Nd}', true],
+    '[:graph:]': ['\\p{Z}\\p{C}', true, true],
+    '[:lower:]': ['\\p{Ll}', true],
+    '[:print:]': ['\\p{C}', true],
+    '[:punct:]': ['\\p{P}', true],
+    '[:space:]': ['\\p{Z}\\t\\r\\n\\v\\f', true],
+    '[:upper:]': ['\\p{Lu}', true],
+    '[:word:]': ['\\p{L}\\p{Nl}\\p{Nd}\\p{Pc}', true],
+    '[:xdigit:]': ['A-Fa-f0-9', false],
+};
+// only need to escape a few things inside of brace expressions
+// escapes: [ \ ] -
+const braceEscape = (s) => s.replace(/[[\]\\-]/g, '\\$&');
+// escape all regexp magic characters
+const regexpEscape = (s) => s.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+// everything has already been escaped, we just have to join
+const rangesToString = (ranges) => ranges.join('');
+// takes a glob string at a posix brace expression, and returns
+// an equivalent regular expression source, and boolean indicating
+// whether the /u flag needs to be applied, and the number of chars
+// consumed to parse the character class.
+// This also removes out of order ranges, and returns ($.) if the
+// entire class just no good.
+const parseClass = (glob, position) => {
+    const pos = position;
+    /* c8 ignore start */
+    if (glob.charAt(pos) !== '[') {
+        throw new Error('not in a brace expression');
+    }
+    /* c8 ignore stop */
+    const ranges = [];
+    const negs = [];
+    let i = pos + 1;
+    let sawStart = false;
+    let uflag = false;
+    let escaping = false;
+    let negate = false;
+    let endPos = pos;
+    let rangeStart = '';
+    WHILE: while (i < glob.length) {
+        const c = glob.charAt(i);
+        if ((c === '!' || c === '^') && i === pos + 1) {
+            negate = true;
+            i++;
+            continue;
+        }
+        if (c === ']' && sawStart && !escaping) {
+            endPos = i + 1;
+            break;
+        }
+        sawStart = true;
+        if (c === '\\') {
+            if (!escaping) {
+                escaping = true;
+                i++;
+                continue;
+            }
+            // escaped \ char, fall through and treat like normal char
+        }
+        if (c === '[' && !escaping) {
+            // either a posix class, a collation equivalent, or just a [
+            for (const [cls, [unip, u, neg]] of Object.entries(posixClasses)) {
+                if (glob.startsWith(cls, i)) {
+                    // invalid, [a-[] is fine, but not [a-[:alpha]]
+                    if (rangeStart) {
+                        return ['$.', false, glob.length - pos, true];
+                    }
+                    i += cls.length;
+                    if (neg)
+                        negs.push(unip);
+                    else
+                        ranges.push(unip);
+                    uflag = uflag || u;
+                    continue WHILE;
+                }
+            }
+        }
+        // now it's just a normal character, effectively
+        escaping = false;
+        if (rangeStart) {
+            // throw this range away if it's not valid, but others
+            // can still match.
+            if (c > rangeStart) {
+                ranges.push(braceEscape(rangeStart) + '-' + braceEscape(c));
+            }
+            else if (c === rangeStart) {
+                ranges.push(braceEscape(c));
+            }
+            rangeStart = '';
+            i++;
+            continue;
+        }
+        // now might be the start of a range.
+        // can be either c-d or c-] or c<more...>] or c] at this point
+        if (glob.startsWith('-]', i + 1)) {
+            ranges.push(braceEscape(c + '-'));
+            i += 2;
+            continue;
+        }
+        if (glob.startsWith('-', i + 1)) {
+            rangeStart = c;
+            i += 2;
+            continue;
+        }
+        // not the start of a range, just a single character
+        ranges.push(braceEscape(c));
+        i++;
+    }
+    if (endPos < i) {
+        // didn't see the end of the class, not a valid class,
+        // but might still be valid as a literal match.
+        return ['', false, 0, false];
+    }
+    // if we got no ranges and no negates, then we have a range that
+    // cannot possibly match anything, and that poisons the whole glob
+    if (!ranges.length && !negs.length) {
+        return ['$.', false, glob.length - pos, true];
+    }
+    // if we got one positive range, and it's a single character, then that's
+    // not actually a magic pattern, it's just that one literal character.
+    // we should not treat that as "magic", we should just return the literal
+    // character. [_] is a perfectly valid way to escape glob magic chars.
+    if (negs.length === 0 &&
+        ranges.length === 1 &&
+        /^\\?.$/.test(ranges[0]) &&
+        !negate) {
+        const r = ranges[0].length === 2 ? ranges[0].slice(-1) : ranges[0];
+        return [regexpEscape(r), false, endPos - pos, false];
+    }
+    const sranges = '[' + (negate ? '^' : '') + rangesToString(ranges) + ']';
+    const snegs = '[' + (negate ? '' : '^') + rangesToString(negs) + ']';
+    const comb = ranges.length && negs.length ? '(' + sranges + '|' + snegs + ')'
+        : ranges.length ? sranges
+            : snegs;
+    return [comb, uflag, endPos - pos, true];
+};
+
+/**
+ * Un-escape a string that has been escaped with {@link escape}.
+ *
+ * If the {@link MinimatchOptions.windowsPathsNoEscape} option is used, then
+ * square-bracket escapes are removed, but not backslash escapes.
+ *
+ * For example, it will turn the string `'[*]'` into `*`, but it will not
+ * turn `'\\*'` into `'*'`, because `\` is a path separator in
+ * `windowsPathsNoEscape` mode.
+ *
+ * When `windowsPathsNoEscape` is not set, then both square-bracket escapes and
+ * backslash escapes are removed.
+ *
+ * Slashes (and backslashes in `windowsPathsNoEscape` mode) cannot be escaped
+ * or unescaped.
+ *
+ * When `magicalBraces` is not set, escapes of braces (`{` and `}`) will not be
+ * unescaped.
+ */
+const unescape = (s, { windowsPathsNoEscape = false, magicalBraces = true, } = {}) => {
+    if (magicalBraces) {
+        return windowsPathsNoEscape ?
+            s.replace(/\[([^/\\])\]/g, '$1')
+            : s
+                .replace(/((?!\\).|^)\[([^/\\])\]/g, '$1$2')
+                .replace(/\\([^/])/g, '$1');
+    }
+    return windowsPathsNoEscape ?
+        s.replace(/\[([^/\\{}])\]/g, '$1')
+        : s
+            .replace(/((?!\\).|^)\[([^/\\{}])\]/g, '$1$2')
+            .replace(/\\([^/{}])/g, '$1');
+};
+
+// parse a single path portion
+var _a;
+const types = new Set(['!', '?', '+', '*', '@']);
+const isExtglobType = (c) => types.has(c);
+const isExtglobAST = (c) => isExtglobType(c.type);
+// Map of which extglob types can adopt the children of a nested extglob
+//
+// anything but ! can adopt a matching type:
+// +(a|+(b|c)|d) => +(a|b|c|d)
+// *(a|*(b|c)|d) => *(a|b|c|d)
+// @(a|@(b|c)|d) => @(a|b|c|d)
+// ?(a|?(b|c)|d) => ?(a|b|c|d)
+//
+// * can adopt anything, because 0 or repetition is allowed
+// *(a|?(b|c)|d) => *(a|b|c|d)
+// *(a|+(b|c)|d) => *(a|b|c|d)
+// *(a|@(b|c)|d) => *(a|b|c|d)
+//
+// + can adopt @, because 1 or repetition is allowed
+// +(a|@(b|c)|d) => +(a|b|c|d)
+//
+// + and @ CANNOT adopt *, because 0 would be allowed
+// +(a|*(b|c)|d) => would match "", on *(b|c)
+// @(a|*(b|c)|d) => would match "", on *(b|c)
+//
+// + and @ CANNOT adopt ?, because 0 would be allowed
+// +(a|?(b|c)|d) => would match "", on ?(b|c)
+// @(a|?(b|c)|d) => would match "", on ?(b|c)
+//
+// ? can adopt @, because 0 or 1 is allowed
+// ?(a|@(b|c)|d) => ?(a|b|c|d)
+//
+// ? and @ CANNOT adopt * or +, because >1 would be allowed
+// ?(a|*(b|c)|d) => would match bbb on *(b|c)
+// @(a|*(b|c)|d) => would match bbb on *(b|c)
+// ?(a|+(b|c)|d) => would match bbb on +(b|c)
+// @(a|+(b|c)|d) => would match bbb on +(b|c)
+//
+// ! CANNOT adopt ! (nothing else can either)
+// !(a|!(b|c)|d) => !(a|b|c|d) would fail to match on b (not not b|c)
+//
+// ! can adopt @
+// !(a|@(b|c)|d) => !(a|b|c|d)
+//
+// ! CANNOT adopt *
+// !(a|*(b|c)|d) => !(a|b|c|d) would match on bbb, not allowed
+//
+// ! CANNOT adopt +
+// !(a|+(b|c)|d) => !(a|b|c|d) would match on bbb, not allowed
+//
+// ! CANNOT adopt ?
+// x!(a|?(b|c)|d) => x!(a|b|c|d) would fail to match "x"
+const adoptionMap = new Map([
+    ['!', ['@']],
+    ['?', ['?', '@']],
+    ['@', ['@']],
+    ['*', ['*', '+', '?', '@']],
+    ['+', ['+', '@']],
+]);
+// nested extglobs that can be adopted in, but with the addition of
+// a blank '' element.
+const adoptionWithSpaceMap = new Map([
+    ['!', ['?']],
+    ['@', ['?']],
+    ['+', ['?', '*']],
+]);
+// union of the previous two maps
+const adoptionAnyMap = new Map([
+    ['!', ['?', '@']],
+    ['?', ['?', '@']],
+    ['@', ['?', '@']],
+    ['*', ['*', '+', '?', '@']],
+    ['+', ['+', '@', '?', '*']],
+]);
+// Extglobs that can take over their parent if they are the only child
+// the key is parent, value maps child to resulting extglob parent type
+// '@' is omitted because it's a special case. An `@` extglob with a single
+// member can always be usurped by that subpattern.
+const usurpMap = new Map([
+    ['!', new Map([['!', '@']])],
+    [
+        '?',
+        new Map([
+            ['*', '*'],
+            ['+', '*'],
+        ]),
+    ],
+    [
+        '@',
+        new Map([
+            ['!', '!'],
+            ['?', '?'],
+            ['@', '@'],
+            ['*', '*'],
+            ['+', '+'],
+        ]),
+    ],
+    [
+        '+',
+        new Map([
+            ['?', '*'],
+            ['*', '*'],
+        ]),
+    ],
+]);
+// Patterns that get prepended to bind to the start of either the
+// entire string, or just a single path portion, to prevent dots
+// and/or traversal patterns, when needed.
+// Exts don't need the ^ or / bit, because the root binds that already.
+const startNoTraversal = '(?!(?:^|/)\\.\\.?(?:$|/))';
+const startNoDot = '(?!\\.)';
+// characters that indicate a start of pattern needs the "no dots" bit,
+// because a dot *might* be matched. ( is not in the list, because in
+// the case of a child extglob, it will handle the prevention itself.
+const addPatternStart = new Set(['[', '.']);
+// cases where traversal is A-OK, no dot prevention needed
+const justDots = new Set(['..', '.']);
+const reSpecials = new Set('().*{}+?[]^$\\!');
+const regExpEscape$1 = (s) => s.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+// any single thing other than /
+const qmark$1 = '[^/]';
+// * => any number of characters
+const star$1 = qmark$1 + '*?';
+// use + when we need to ensure that *something* matches, because the * is
+// the only thing in the path portion.
+const starNoEmpty = qmark$1 + '+?';
+// remove the \ chars that we added if we end up doing a nonmagic compare
+// const deslash = (s: string) => s.replace(/\\(.)/g, '$1')
+let ID = 0;
+class AST {
+    type;
+    #root;
+    #hasMagic;
+    #uflag = false;
+    #parts = [];
+    #parent;
+    #parentIndex;
+    #negs;
+    #filledNegs = false;
+    #options;
+    #toString;
+    // set to true if it's an extglob with no children
+    // (which really means one child of '')
+    #emptyExt = false;
+    id = ++ID;
+    get depth() {
+        return (this.#parent?.depth ?? -1) + 1;
+    }
+    [Symbol.for('nodejs.util.inspect.custom')]() {
+        return {
+            '@@type': 'AST',
+            id: this.id,
+            type: this.type,
+            root: this.#root.id,
+            parent: this.#parent?.id,
+            depth: this.depth,
+            partsLength: this.#parts.length,
+            parts: this.#parts,
+        };
+    }
+    constructor(type, parent, options = {}) {
+        this.type = type;
+        // extglobs are inherently magical
+        if (type)
+            this.#hasMagic = true;
+        this.#parent = parent;
+        this.#root = this.#parent ? this.#parent.#root : this;
+        this.#options = this.#root === this ? options : this.#root.#options;
+        this.#negs = this.#root === this ? [] : this.#root.#negs;
+        if (type === '!' && !this.#root.#filledNegs)
+            this.#negs.push(this);
+        this.#parentIndex = this.#parent ? this.#parent.#parts.length : 0;
+    }
+    get hasMagic() {
+        /* c8 ignore start */
+        if (this.#hasMagic !== undefined)
+            return this.#hasMagic;
+        /* c8 ignore stop */
+        for (const p of this.#parts) {
+            if (typeof p === 'string')
+                continue;
+            if (p.type || p.hasMagic)
+                return (this.#hasMagic = true);
+        }
+        // note: will be undefined until we generate the regexp src and find out
+        return this.#hasMagic;
+    }
+    // reconstructs the pattern
+    toString() {
+        return (this.#toString !== undefined ? this.#toString
+            : !this.type ?
+                (this.#toString = this.#parts.map(p => String(p)).join(''))
+                : (this.#toString =
+                    this.type +
+                        '(' +
+                        this.#parts.map(p => String(p)).join('|') +
+                        ')'));
+    }
+    #fillNegs() {
+        /* c8 ignore start */
+        if (this !== this.#root)
+            throw new Error('should only call on root');
+        if (this.#filledNegs)
+            return this;
+        /* c8 ignore stop */
+        // call toString() once to fill this out
+        this.toString();
+        this.#filledNegs = true;
+        let n;
+        while ((n = this.#negs.pop())) {
+            if (n.type !== '!')
+                continue;
+            // walk up the tree, appending everthing that comes AFTER parentIndex
+            let p = n;
+            let pp = p.#parent;
+            while (pp) {
+                for (let i = p.#parentIndex + 1; !pp.type && i < pp.#parts.length; i++) {
+                    for (const part of n.#parts) {
+                        /* c8 ignore start */
+                        if (typeof part === 'string') {
+                            throw new Error('string part in extglob AST??');
+                        }
+                        /* c8 ignore stop */
+                        part.copyIn(pp.#parts[i]);
+                    }
+                }
+                p = pp;
+                pp = p.#parent;
+            }
+        }
+        return this;
+    }
+    push(...parts) {
+        for (const p of parts) {
+            if (p === '')
+                continue;
+            /* c8 ignore start */
+            if (typeof p !== 'string' &&
+                !(p instanceof _a && p.#parent === this)) {
+                throw new Error('invalid part: ' + p);
+            }
+            /* c8 ignore stop */
+            this.#parts.push(p);
+        }
+    }
+    toJSON() {
+        const ret = this.type === null ?
+            this.#parts
+                .slice()
+                .map(p => (typeof p === 'string' ? p : p.toJSON()))
+            : [this.type, ...this.#parts.map(p => p.toJSON())];
+        if (this.isStart() && !this.type)
+            ret.unshift([]);
+        if (this.isEnd() &&
+            (this === this.#root ||
+                (this.#root.#filledNegs && this.#parent?.type === '!'))) {
+            ret.push({});
+        }
+        return ret;
+    }
+    isStart() {
+        if (this.#root === this)
+            return true;
+        // if (this.type) return !!this.#parent?.isStart()
+        if (!this.#parent?.isStart())
+            return false;
+        if (this.#parentIndex === 0)
+            return true;
+        // if everything AHEAD of this is a negation, then it's still the "start"
+        const p = this.#parent;
+        for (let i = 0; i < this.#parentIndex; i++) {
+            const pp = p.#parts[i];
+            if (!(pp instanceof _a && pp.type === '!')) {
+                return false;
+            }
+        }
+        return true;
+    }
+    isEnd() {
+        if (this.#root === this)
+            return true;
+        if (this.#parent?.type === '!')
+            return true;
+        if (!this.#parent?.isEnd())
+            return false;
+        if (!this.type)
+            return this.#parent?.isEnd();
+        // if not root, it'll always have a parent
+        /* c8 ignore start */
+        const pl = this.#parent ? this.#parent.#parts.length : 0;
+        /* c8 ignore stop */
+        return this.#parentIndex === pl - 1;
+    }
+    copyIn(part) {
+        if (typeof part === 'string')
+            this.push(part);
+        else
+            this.push(part.clone(this));
+    }
+    clone(parent) {
+        const c = new _a(this.type, parent);
+        for (const p of this.#parts) {
+            c.copyIn(p);
+        }
+        return c;
+    }
+    static #parseAST(str, ast, pos, opt, extDepth) {
+        const maxDepth = opt.maxExtglobRecursion ?? 2;
+        let escaping = false;
+        let inBrace = false;
+        let braceStart = -1;
+        let braceNeg = false;
+        if (ast.type === null) {
+            // outside of a extglob, append until we find a start
+            let i = pos;
+            let acc = '';
+            while (i < str.length) {
+                const c = str.charAt(i++);
+                // still accumulate escapes at this point, but we do ignore
+                // starts that are escaped
+                if (escaping || c === '\\') {
+                    escaping = !escaping;
+                    acc += c;
+                    continue;
+                }
+                if (inBrace) {
+                    if (i === braceStart + 1) {
+                        if (c === '^' || c === '!') {
+                            braceNeg = true;
+                        }
+                    }
+                    else if (c === ']' && !(i === braceStart + 2 && braceNeg)) {
+                        inBrace = false;
+                    }
+                    acc += c;
+                    continue;
+                }
+                else if (c === '[') {
+                    inBrace = true;
+                    braceStart = i;
+                    braceNeg = false;
+                    acc += c;
+                    continue;
+                }
+                // we don't have to check for adoption here, because that's
+                // done at the other recursion point.
+                const doRecurse = !opt.noext &&
+                    isExtglobType(c) &&
+                    str.charAt(i) === '(' &&
+                    extDepth <= maxDepth;
+                if (doRecurse) {
+                    ast.push(acc);
+                    acc = '';
+                    const ext = new _a(c, ast);
+                    i = _a.#parseAST(str, ext, i, opt, extDepth + 1);
+                    ast.push(ext);
+                    continue;
+                }
+                acc += c;
+            }
+            ast.push(acc);
+            return i;
+        }
+        // some kind of extglob, pos is at the (
+        // find the next | or )
+        let i = pos + 1;
+        let part = new _a(null, ast);
+        const parts = [];
+        let acc = '';
+        while (i < str.length) {
+            const c = str.charAt(i++);
+            // still accumulate escapes at this point, but we do ignore
+            // starts that are escaped
+            if (escaping || c === '\\') {
+                escaping = !escaping;
+                acc += c;
+                continue;
+            }
+            if (inBrace) {
+                if (i === braceStart + 1) {
+                    if (c === '^' || c === '!') {
+                        braceNeg = true;
+                    }
+                }
+                else if (c === ']' && !(i === braceStart + 2 && braceNeg)) {
+                    inBrace = false;
+                }
+                acc += c;
+                continue;
+            }
+            else if (c === '[') {
+                inBrace = true;
+                braceStart = i;
+                braceNeg = false;
+                acc += c;
+                continue;
+            }
+            const doRecurse = !opt.noext &&
+                isExtglobType(c) &&
+                str.charAt(i) === '(' &&
+                /* c8 ignore start - the maxDepth is sufficient here */
+                (extDepth <= maxDepth || (ast && ast.#canAdoptType(c)));
+            /* c8 ignore stop */
+            if (doRecurse) {
+                const depthAdd = ast && ast.#canAdoptType(c) ? 0 : 1;
+                part.push(acc);
+                acc = '';
+                const ext = new _a(c, part);
+                part.push(ext);
+                i = _a.#parseAST(str, ext, i, opt, extDepth + depthAdd);
+                continue;
+            }
+            if (c === '|') {
+                part.push(acc);
+                acc = '';
+                parts.push(part);
+                part = new _a(null, ast);
+                continue;
+            }
+            if (c === ')') {
+                if (acc === '' && ast.#parts.length === 0) {
+                    ast.#emptyExt = true;
+                }
+                part.push(acc);
+                acc = '';
+                ast.push(...parts, part);
+                return i;
+            }
+            acc += c;
+        }
+        // unfinished extglob
+        // if we got here, it was a malformed extglob! not an extglob, but
+        // maybe something else in there.
+        ast.type = null;
+        ast.#hasMagic = undefined;
+        ast.#parts = [str.substring(pos - 1)];
+        return i;
+    }
+    #canAdoptWithSpace(child) {
+        return this.#canAdopt(child, adoptionWithSpaceMap);
+    }
+    #canAdopt(child, map = adoptionMap) {
+        if (!child ||
+            typeof child !== 'object' ||
+            child.type !== null ||
+            child.#parts.length !== 1 ||
+            this.type === null) {
+            return false;
+        }
+        const gc = child.#parts[0];
+        if (!gc || typeof gc !== 'object' || gc.type === null) {
+            return false;
+        }
+        return this.#canAdoptType(gc.type, map);
+    }
+    #canAdoptType(c, map = adoptionAnyMap) {
+        return !!map.get(this.type)?.includes(c);
+    }
+    #adoptWithSpace(child, index) {
+        const gc = child.#parts[0];
+        const blank = new _a(null, gc, this.options);
+        blank.#parts.push('');
+        gc.push(blank);
+        this.#adopt(child, index);
+    }
+    #adopt(child, index) {
+        const gc = child.#parts[0];
+        this.#parts.splice(index, 1, ...gc.#parts);
+        for (const p of gc.#parts) {
+            if (typeof p === 'object')
+                p.#parent = this;
+        }
+        this.#toString = undefined;
+    }
+    #canUsurpType(c) {
+        const m = usurpMap.get(this.type);
+        return !!m?.has(c);
+    }
+    #canUsurp(child) {
+        if (!child ||
+            typeof child !== 'object' ||
+            child.type !== null ||
+            child.#parts.length !== 1 ||
+            this.type === null ||
+            this.#parts.length !== 1) {
+            return false;
+        }
+        const gc = child.#parts[0];
+        if (!gc || typeof gc !== 'object' || gc.type === null) {
+            return false;
+        }
+        return this.#canUsurpType(gc.type);
+    }
+    #usurp(child) {
+        const m = usurpMap.get(this.type);
+        const gc = child.#parts[0];
+        const nt = m?.get(gc.type);
+        /* c8 ignore start - impossible */
+        if (!nt)
+            return false;
+        /* c8 ignore stop */
+        this.#parts = gc.#parts;
+        for (const p of this.#parts) {
+            if (typeof p === 'object') {
+                p.#parent = this;
+            }
+        }
+        this.type = nt;
+        this.#toString = undefined;
+        this.#emptyExt = false;
+    }
+    static fromGlob(pattern, options = {}) {
+        const ast = new _a(null, undefined, options);
+        _a.#parseAST(pattern, ast, 0, options, 0);
+        return ast;
+    }
+    // returns the regular expression if there's magic, or the unescaped
+    // string if not.
+    toMMPattern() {
+        // should only be called on root
+        /* c8 ignore start */
+        if (this !== this.#root)
+            return this.#root.toMMPattern();
+        /* c8 ignore stop */
+        const glob = this.toString();
+        const [re, body, hasMagic, uflag] = this.toRegExpSource();
+        // if we're in nocase mode, and not nocaseMagicOnly, then we do
+        // still need a regular expression if we have to case-insensitively
+        // match capital/lowercase characters.
+        const anyMagic = hasMagic ||
+            this.#hasMagic ||
+            (this.#options.nocase &&
+                !this.#options.nocaseMagicOnly &&
+                glob.toUpperCase() !== glob.toLowerCase());
+        if (!anyMagic) {
+            return body;
+        }
+        const flags = (this.#options.nocase ? 'i' : '') + (uflag ? 'u' : '');
+        return Object.assign(new RegExp(`^${re}$`, flags), {
+            _src: re,
+            _glob: glob,
+        });
+    }
+    get options() {
+        return this.#options;
+    }
+    // returns the string match, the regexp source, whether there's magic
+    // in the regexp (so a regular expression is required) and whether or
+    // not the uflag is needed for the regular expression (for posix classes)
+    // TODO: instead of injecting the start/end at this point, just return
+    // the BODY of the regexp, along with the start/end portions suitable
+    // for binding the start/end in either a joined full-path makeRe context
+    // (where we bind to (^|/), or a standalone matchPart context (where
+    // we bind to ^, and not /).  Otherwise slashes get duped!
+    //
+    // In part-matching mode, the start is:
+    // - if not isStart: nothing
+    // - if traversal possible, but not allowed: ^(?!\.\.?$)
+    // - if dots allowed or not possible: ^
+    // - if dots possible and not allowed: ^(?!\.)
+    // end is:
+    // - if not isEnd(): nothing
+    // - else: $
+    //
+    // In full-path matching mode, we put the slash at the START of the
+    // pattern, so start is:
+    // - if first pattern: same as part-matching mode
+    // - if not isStart(): nothing
+    // - if traversal possible, but not allowed: /(?!\.\.?(?:$|/))
+    // - if dots allowed or not possible: /
+    // - if dots possible and not allowed: /(?!\.)
+    // end is:
+    // - if last pattern, same as part-matching mode
+    // - else nothing
+    //
+    // Always put the (?:$|/) on negated tails, though, because that has to be
+    // there to bind the end of the negated pattern portion, and it's easier to
+    // just stick it in now rather than try to inject it later in the middle of
+    // the pattern.
+    //
+    // We can just always return the same end, and leave it up to the caller
+    // to know whether it's going to be used joined or in parts.
+    // And, if the start is adjusted slightly, can do the same there:
+    // - if not isStart: nothing
+    // - if traversal possible, but not allowed: (?:/|^)(?!\.\.?$)
+    // - if dots allowed or not possible: (?:/|^)
+    // - if dots possible and not allowed: (?:/|^)(?!\.)
+    //
+    // But it's better to have a simpler binding without a conditional, for
+    // performance, so probably better to return both start options.
+    //
+    // Then the caller just ignores the end if it's not the first pattern,
+    // and the start always gets applied.
+    //
+    // But that's always going to be $ if it's the ending pattern, or nothing,
+    // so the caller can just attach $ at the end of the pattern when building.
+    //
+    // So the todo is:
+    // - better detect what kind of start is needed
+    // - return both flavors of starting pattern
+    // - attach $ at the end of the pattern when creating the actual RegExp
+    //
+    // Ah, but wait, no, that all only applies to the root when the first pattern
+    // is not an extglob. If the first pattern IS an extglob, then we need all
+    // that dot prevention biz to live in the extglob portions, because eg
+    // +(*|.x*) can match .xy but not .yx.
+    //
+    // So, return the two flavors if it's #root and the first child is not an
+    // AST, otherwise leave it to the child AST to handle it, and there,
+    // use the (?:^|/) style of start binding.
+    //
+    // Even simplified further:
+    // - Since the start for a join is eg /(?!\.) and the start for a part
+    // is ^(?!\.), we can just prepend (?!\.) to the pattern (either root
+    // or start or whatever) and prepend ^ or / at the Regexp construction.
+    toRegExpSource(allowDot) {
+        const dot = allowDot ?? !!this.#options.dot;
+        if (this.#root === this) {
+            this.#flatten();
+            this.#fillNegs();
+        }
+        if (!isExtglobAST(this)) {
+            const noEmpty = this.isStart() &&
+                this.isEnd() &&
+                !this.#parts.some(s => typeof s !== 'string');
+            const src = this.#parts
+                .map(p => {
+                const [re, _, hasMagic, uflag] = typeof p === 'string' ?
+                    _a.#parseGlob(p, this.#hasMagic, noEmpty)
+                    : p.toRegExpSource(allowDot);
+                this.#hasMagic = this.#hasMagic || hasMagic;
+                this.#uflag = this.#uflag || uflag;
+                return re;
+            })
+                .join('');
+            let start = '';
+            if (this.isStart()) {
+                if (typeof this.#parts[0] === 'string') {
+                    // this is the string that will match the start of the pattern,
+                    // so we need to protect against dots and such.
+                    // '.' and '..' cannot match unless the pattern is that exactly,
+                    // even if it starts with . or dot:true is set.
+                    const dotTravAllowed = this.#parts.length === 1 && justDots.has(this.#parts[0]);
+                    if (!dotTravAllowed) {
+                        const aps = addPatternStart;
+                        // check if we have a possibility of matching . or ..,
+                        // and prevent that.
+                        const needNoTrav = 
+                        // dots are allowed, and the pattern starts with [ or .
+                        (dot && aps.has(src.charAt(0))) ||
+                            // the pattern starts with \., and then [ or .
+                            (src.startsWith('\\.') && aps.has(src.charAt(2))) ||
+                            // the pattern starts with \.\., and then [ or .
+                            (src.startsWith('\\.\\.') && aps.has(src.charAt(4)));
+                        // no need to prevent dots if it can't match a dot, or if a
+                        // sub-pattern will be preventing it anyway.
+                        const needNoDot = !dot && !allowDot && aps.has(src.charAt(0));
+                        start =
+                            needNoTrav ? startNoTraversal
+                                : needNoDot ? startNoDot
+                                    : '';
+                    }
+                }
+            }
+            // append the "end of path portion" pattern to negation tails
+            let end = '';
+            if (this.isEnd() &&
+                this.#root.#filledNegs &&
+                this.#parent?.type === '!') {
+                end = '(?:$|\\/)';
+            }
+            const final = start + src + end;
+            return [
+                final,
+                unescape(src),
+                (this.#hasMagic = !!this.#hasMagic),
+                this.#uflag,
+            ];
+        }
+        // We need to calculate the body *twice* if it's a repeat pattern
+        // at the start, once in nodot mode, then again in dot mode, so a
+        // pattern like *(?) can match 'x.y'
+        const repeated = this.type === '*' || this.type === '+';
+        // some kind of extglob
+        const start = this.type === '!' ? '(?:(?!(?:' : '(?:';
+        let body = this.#partsToRegExp(dot);
+        if (this.isStart() && this.isEnd() && !body && this.type !== '!') {
+            // invalid extglob, has to at least be *something* present, if it's
+            // the entire path portion.
+            const s = this.toString();
+            const me = this;
+            me.#parts = [s];
+            me.type = null;
+            me.#hasMagic = undefined;
+            return [s, unescape(this.toString()), false, false];
+        }
+        let bodyDotAllowed = !repeated || allowDot || dot || !startNoDot ?
+            ''
+            : this.#partsToRegExp(true);
+        if (bodyDotAllowed === body) {
+            bodyDotAllowed = '';
+        }
+        if (bodyDotAllowed) {
+            body = `(?:${body})(?:${bodyDotAllowed})*?`;
+        }
+        // an empty !() is exactly equivalent to a starNoEmpty
+        let final = '';
+        if (this.type === '!' && this.#emptyExt) {
+            final = (this.isStart() && !dot ? startNoDot : '') + starNoEmpty;
+        }
+        else {
+            const close = this.type === '!' ?
+                // !() must match something,but !(x) can match ''
+                '))' +
+                    (this.isStart() && !dot && !allowDot ? startNoDot : '') +
+                    star$1 +
+                    ')'
+                : this.type === '@' ? ')'
+                    : this.type === '?' ? ')?'
+                        : this.type === '+' && bodyDotAllowed ? ')'
+                            : this.type === '*' && bodyDotAllowed ? `)?`
+                                : `)${this.type}`;
+            final = start + body + close;
+        }
+        return [
+            final,
+            unescape(body),
+            (this.#hasMagic = !!this.#hasMagic),
+            this.#uflag,
+        ];
+    }
+    #flatten() {
+        if (!isExtglobAST(this)) {
+            for (const p of this.#parts) {
+                if (typeof p === 'object') {
+                    p.#flatten();
+                }
+            }
+        }
+        else {
+            // do up to 10 passes to flatten as much as possible
+            let iterations = 0;
+            let done = false;
+            do {
+                done = true;
+                for (let i = 0; i < this.#parts.length; i++) {
+                    const c = this.#parts[i];
+                    if (typeof c === 'object') {
+                        c.#flatten();
+                        if (this.#canAdopt(c)) {
+                            done = false;
+                            this.#adopt(c, i);
+                        }
+                        else if (this.#canAdoptWithSpace(c)) {
+                            done = false;
+                            this.#adoptWithSpace(c, i);
+                        }
+                        else if (this.#canUsurp(c)) {
+                            done = false;
+                            this.#usurp(c);
+                        }
+                    }
+                }
+            } while (!done && ++iterations < 10);
+        }
+        this.#toString = undefined;
+    }
+    #partsToRegExp(dot) {
+        return this.#parts
+            .map(p => {
+            // extglob ASTs should only contain parent ASTs
+            /* c8 ignore start */
+            if (typeof p === 'string') {
+                throw new Error('string type in extglob ast??');
+            }
+            /* c8 ignore stop */
+            // can ignore hasMagic, because extglobs are already always magic
+            const [re, _, _hasMagic, uflag] = p.toRegExpSource(dot);
+            this.#uflag = this.#uflag || uflag;
+            return re;
+        })
+            .filter(p => !(this.isStart() && this.isEnd()) || !!p)
+            .join('|');
+    }
+    static #parseGlob(glob, hasMagic, noEmpty = false) {
+        let escaping = false;
+        let re = '';
+        let uflag = false;
+        // multiple stars that aren't globstars coalesce into one *
+        let inStar = false;
+        for (let i = 0; i < glob.length; i++) {
+            const c = glob.charAt(i);
+            if (escaping) {
+                escaping = false;
+                re += (reSpecials.has(c) ? '\\' : '') + c;
+                continue;
+            }
+            if (c === '*') {
+                if (inStar)
+                    continue;
+                inStar = true;
+                re += noEmpty && /^[*]+$/.test(glob) ? starNoEmpty : star$1;
+                hasMagic = true;
+                continue;
+            }
+            else {
+                inStar = false;
+            }
+            if (c === '\\') {
+                if (i === glob.length - 1) {
+                    re += '\\\\';
+                }
+                else {
+                    escaping = true;
+                }
+                continue;
+            }
+            if (c === '[') {
+                const [src, needUflag, consumed, magic] = parseClass(glob, i);
+                if (consumed) {
+                    re += src;
+                    uflag = uflag || needUflag;
+                    i += consumed - 1;
+                    hasMagic = hasMagic || magic;
+                    continue;
+                }
+            }
+            if (c === '?') {
+                re += qmark$1;
+                hasMagic = true;
+                continue;
+            }
+            re += regExpEscape$1(c);
+        }
+        return [re, unescape(glob), !!hasMagic, uflag];
+    }
+}
+_a = AST;
+
+/**
+ * Escape all magic characters in a glob pattern.
+ *
+ * If the {@link MinimatchOptions.windowsPathsNoEscape}
+ * option is used, then characters are escaped by wrapping in `[]`, because
+ * a magic character wrapped in a character class can only be satisfied by
+ * that exact character.  In this mode, `\` is _not_ escaped, because it is
+ * not interpreted as a magic character, but instead as a path separator.
+ *
+ * If the {@link MinimatchOptions.magicalBraces} option is used,
+ * then braces (`{` and `}`) will be escaped.
+ */
+const escape = (s, { windowsPathsNoEscape = false, magicalBraces = false, } = {}) => {
+    // don't need to escape +@! because we escape the parens
+    // that make those magic, and escaping ! as [!] isn't valid,
+    // because [!]] is a valid glob class meaning not ']'.
+    if (magicalBraces) {
+        return windowsPathsNoEscape ?
+            s.replace(/[?*()[\]{}]/g, '[$&]')
+            : s.replace(/[?*()[\]\\{}]/g, '\\$&');
+    }
+    return windowsPathsNoEscape ?
+        s.replace(/[?*()[\]]/g, '[$&]')
+        : s.replace(/[?*()[\]\\]/g, '\\$&');
+};
+
+const minimatch = (p, pattern, options = {}) => {
+    assertValidPattern(pattern);
+    // shortcut: comments match nothing.
+    if (!options.nocomment && pattern.charAt(0) === '#') {
+        return false;
+    }
+    return new Minimatch(pattern, options).match(p);
+};
+// Optimized checking for the most common glob patterns.
+const starDotExtRE = /^\*+([^+@!?*[(]*)$/;
+const starDotExtTest = (ext) => (f) => !f.startsWith('.') && f.endsWith(ext);
+const starDotExtTestDot = (ext) => (f) => f.endsWith(ext);
+const starDotExtTestNocase = (ext) => {
+    ext = ext.toLowerCase();
+    return (f) => !f.startsWith('.') && f.toLowerCase().endsWith(ext);
+};
+const starDotExtTestNocaseDot = (ext) => {
+    ext = ext.toLowerCase();
+    return (f) => f.toLowerCase().endsWith(ext);
+};
+const starDotStarRE = /^\*+\.\*+$/;
+const starDotStarTest = (f) => !f.startsWith('.') && f.includes('.');
+const starDotStarTestDot = (f) => f !== '.' && f !== '..' && f.includes('.');
+const dotStarRE = /^\.\*+$/;
+const dotStarTest = (f) => f !== '.' && f !== '..' && f.startsWith('.');
+const starRE = /^\*+$/;
+const starTest = (f) => f.length !== 0 && !f.startsWith('.');
+const starTestDot = (f) => f.length !== 0 && f !== '.' && f !== '..';
+const qmarksRE = /^\?+([^+@!?*[(]*)?$/;
+const qmarksTestNocase = ([$0, ext = '']) => {
+    const noext = qmarksTestNoExt([$0]);
+    if (!ext)
+        return noext;
+    ext = ext.toLowerCase();
+    return (f) => noext(f) && f.toLowerCase().endsWith(ext);
+};
+const qmarksTestNocaseDot = ([$0, ext = '']) => {
+    const noext = qmarksTestNoExtDot([$0]);
+    if (!ext)
+        return noext;
+    ext = ext.toLowerCase();
+    return (f) => noext(f) && f.toLowerCase().endsWith(ext);
+};
+const qmarksTestDot = ([$0, ext = '']) => {
+    const noext = qmarksTestNoExtDot([$0]);
+    return !ext ? noext : (f) => noext(f) && f.endsWith(ext);
+};
+const qmarksTest = ([$0, ext = '']) => {
+    const noext = qmarksTestNoExt([$0]);
+    return !ext ? noext : (f) => noext(f) && f.endsWith(ext);
+};
+const qmarksTestNoExt = ([$0]) => {
+    const len = $0.length;
+    return (f) => f.length === len && !f.startsWith('.');
+};
+const qmarksTestNoExtDot = ([$0]) => {
+    const len = $0.length;
+    return (f) => f.length === len && f !== '.' && f !== '..';
+};
+/* c8 ignore start */
+const defaultPlatform = (typeof process === 'object' && process ?
+    (typeof process.env === 'object' &&
+        process.env &&
+        process.env.__MINIMATCH_TESTING_PLATFORM__) ||
+        process.platform
+    : 'posix');
+const path = {
+    win32: { sep: '\\' },
+    posix: { sep: '/' },
+};
+/* c8 ignore stop */
+const sep = defaultPlatform === 'win32' ? path.win32.sep : path.posix.sep;
+minimatch.sep = sep;
+const GLOBSTAR = Symbol('globstar **');
+minimatch.GLOBSTAR = GLOBSTAR;
+// any single thing other than /
+// don't need to escape / when using new RegExp()
+const qmark = '[^/]';
+// * => any number of characters
+const star = qmark + '*?';
+// ** when dots are allowed.  Anything goes, except .. and .
+// not (^ or / followed by one or two dots followed by $ or /),
+// followed by anything, any number of times.
+const twoStarDot = '(?:(?!(?:\\/|^)(?:\\.{1,2})($|\\/)).)*?';
+// not a ^ or / followed by a dot,
+// followed by anything, any number of times.
+const twoStarNoDot = '(?:(?!(?:\\/|^)\\.).)*?';
+const filter = (pattern, options = {}) => (p) => minimatch(p, pattern, options);
+minimatch.filter = filter;
+const ext = (a, b = {}) => Object.assign({}, a, b);
+const defaults = (def) => {
+    if (!def || typeof def !== 'object' || !Object.keys(def).length) {
+        return minimatch;
+    }
+    const orig = minimatch;
+    const m = (p, pattern, options = {}) => orig(p, pattern, ext(def, options));
+    return Object.assign(m, {
+        Minimatch: class Minimatch extends orig.Minimatch {
+            constructor(pattern, options = {}) {
+                super(pattern, ext(def, options));
+            }
+            static defaults(options) {
+                return orig.defaults(ext(def, options)).Minimatch;
+            }
+        },
+        AST: class AST extends orig.AST {
+            /* c8 ignore start */
+            constructor(type, parent, options = {}) {
+                super(type, parent, ext(def, options));
+            }
+            /* c8 ignore stop */
+            static fromGlob(pattern, options = {}) {
+                return orig.AST.fromGlob(pattern, ext(def, options));
+            }
+        },
+        unescape: (s, options = {}) => orig.unescape(s, ext(def, options)),
+        escape: (s, options = {}) => orig.escape(s, ext(def, options)),
+        filter: (pattern, options = {}) => orig.filter(pattern, ext(def, options)),
+        defaults: (options) => orig.defaults(ext(def, options)),
+        makeRe: (pattern, options = {}) => orig.makeRe(pattern, ext(def, options)),
+        braceExpand: (pattern, options = {}) => orig.braceExpand(pattern, ext(def, options)),
+        match: (list, pattern, options = {}) => orig.match(list, pattern, ext(def, options)),
+        sep: orig.sep,
+        GLOBSTAR: GLOBSTAR,
+    });
+};
+minimatch.defaults = defaults;
+// Brace expansion:
+// a{b,c}d -> abd acd
+// a{b,}c -> abc ac
+// a{0..3}d -> a0d a1d a2d a3d
+// a{b,c{d,e}f}g -> abg acdfg acefg
+// a{b,c}d{e,f}g -> abdeg acdeg abdeg abdfg
+//
+// Invalid sets are not expanded.
+// a{2..}b -> a{2..}b
+// a{b}c -> a{b}c
+const braceExpand = (pattern, options = {}) => {
+    assertValidPattern(pattern);
+    // Thanks to Yeting Li <https://github.com/yetingli> for
+    // improving this regexp to avoid a ReDOS vulnerability.
+    if (options.nobrace || !/\{(?:(?!\{).)*\}/.test(pattern)) {
+        // shortcut. no need to expand.
+        return [pattern];
+    }
+    return expand$1(pattern, { max: options.braceExpandMax });
+};
+minimatch.braceExpand = braceExpand;
+// parse a component of the expanded set.
+// At this point, no pattern may contain "/" in it
+// so we're going to return a 2d array, where each entry is the full
+// pattern, split on '/', and then turned into a regular expression.
+// A regexp is made at the end which joins each array with an
+// escaped /, and another full one which joins each regexp with |.
+//
+// Following the lead of Bash 4.1, note that "**" only has special meaning
+// when it is the *only* thing in a path portion.  Otherwise, any series
+// of * is equivalent to a single *.  Globstar behavior is enabled by
+// default, and can be disabled by setting options.noglobstar.
+const makeRe = (pattern, options = {}) => new Minimatch(pattern, options).makeRe();
+minimatch.makeRe = makeRe;
+const match = (list, pattern, options = {}) => {
+    const mm = new Minimatch(pattern, options);
+    list = list.filter(f => mm.match(f));
+    if (mm.options.nonull && !list.length) {
+        list.push(pattern);
+    }
+    return list;
+};
+minimatch.match = match;
+// replace stuff like \* with *
+const globMagic = /[?*]|[+@!]\(.*?\)|\[|\]/;
+const regExpEscape = (s) => s.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+class Minimatch {
+    options;
+    set;
+    pattern;
+    windowsPathsNoEscape;
+    nonegate;
+    negate;
+    comment;
+    empty;
+    preserveMultipleSlashes;
+    partial;
+    globSet;
+    globParts;
+    nocase;
+    isWindows;
+    platform;
+    windowsNoMagicRoot;
+    maxGlobstarRecursion;
+    regexp;
+    constructor(pattern, options = {}) {
+        assertValidPattern(pattern);
+        options = options || {};
+        this.options = options;
+        this.maxGlobstarRecursion = options.maxGlobstarRecursion ?? 200;
+        this.pattern = pattern;
+        this.platform = options.platform || defaultPlatform;
+        this.isWindows = this.platform === 'win32';
+        // avoid the annoying deprecation flag lol
+        const awe = ('allowWindow' + 'sEscape');
+        this.windowsPathsNoEscape =
+            !!options.windowsPathsNoEscape || options[awe] === false;
+        if (this.windowsPathsNoEscape) {
+            this.pattern = this.pattern.replace(/\\/g, '/');
+        }
+        this.preserveMultipleSlashes = !!options.preserveMultipleSlashes;
+        this.regexp = null;
+        this.negate = false;
+        this.nonegate = !!options.nonegate;
+        this.comment = false;
+        this.empty = false;
+        this.partial = !!options.partial;
+        this.nocase = !!this.options.nocase;
+        this.windowsNoMagicRoot =
+            options.windowsNoMagicRoot !== undefined ?
+                options.windowsNoMagicRoot
+                : !!(this.isWindows && this.nocase);
+        this.globSet = [];
+        this.globParts = [];
+        this.set = [];
+        // make the set of regexps etc.
+        this.make();
+    }
+    hasMagic() {
+        if (this.options.magicalBraces && this.set.length > 1) {
+            return true;
+        }
+        for (const pattern of this.set) {
+            for (const part of pattern) {
+                if (typeof part !== 'string')
+                    return true;
+            }
+        }
+        return false;
+    }
+    debug(..._) { }
+    make() {
+        const pattern = this.pattern;
+        const options = this.options;
+        // empty patterns and comments match nothing.
+        if (!options.nocomment && pattern.charAt(0) === '#') {
+            this.comment = true;
+            return;
+        }
+        if (!pattern) {
+            this.empty = true;
+            return;
+        }
+        // step 1: figure out negation, etc.
+        this.parseNegate();
+        // step 2: expand braces
+        this.globSet = [...new Set(this.braceExpand())];
+        if (options.debug) {
+            //oxlint-disable-next-line no-console
+            this.debug = (...args) => console.error(...args);
+        }
+        this.debug(this.pattern, this.globSet);
+        // step 3: now we have a set, so turn each one into a series of
+        // path-portion matching patterns.
+        // These will be regexps, except in the case of "**", which is
+        // set to the GLOBSTAR object for globstar behavior,
+        // and will not contain any / characters
+        //
+        // First, we preprocess to make the glob pattern sets a bit simpler
+        // and deduped.  There are some perf-killing patterns that can cause
+        // problems with a glob walk, but we can simplify them down a bit.
+        const rawGlobParts = this.globSet.map(s => this.slashSplit(s));
+        this.globParts = this.preprocess(rawGlobParts);
+        this.debug(this.pattern, this.globParts);
+        // glob --> regexps
+        let set = this.globParts.map((s, _, __) => {
+            if (this.isWindows && this.windowsNoMagicRoot) {
+                // check if it's a drive or unc path.
+                const isUNC = s[0] === '' &&
+                    s[1] === '' &&
+                    (s[2] === '?' || !globMagic.test(s[2])) &&
+                    !globMagic.test(s[3]);
+                const isDrive = /^[a-z]:/i.test(s[0]);
+                if (isUNC) {
+                    return [
+                        ...s.slice(0, 4),
+                        ...s.slice(4).map(ss => this.parse(ss)),
+                    ];
+                }
+                else if (isDrive) {
+                    return [s[0], ...s.slice(1).map(ss => this.parse(ss))];
+                }
+            }
+            return s.map(ss => this.parse(ss));
+        });
+        this.debug(this.pattern, set);
+        // filter out everything that didn't compile properly.
+        this.set = set.filter(s => s.indexOf(false) === -1);
+        // do not treat the ? in UNC paths as magic
+        if (this.isWindows) {
+            for (let i = 0; i < this.set.length; i++) {
+                const p = this.set[i];
+                if (p[0] === '' &&
+                    p[1] === '' &&
+                    this.globParts[i][2] === '?' &&
+                    typeof p[3] === 'string' &&
+                    /^[a-z]:$/i.test(p[3])) {
+                    p[2] = '?';
+                }
+            }
+        }
+        this.debug(this.pattern, this.set);
+    }
+    // various transforms to equivalent pattern sets that are
+    // faster to process in a filesystem walk.  The goal is to
+    // eliminate what we can, and push all ** patterns as far
+    // to the right as possible, even if it increases the number
+    // of patterns that we have to process.
+    preprocess(globParts) {
+        // if we're not in globstar mode, then turn ** into *
+        if (this.options.noglobstar) {
+            for (const partset of globParts) {
+                for (let j = 0; j < partset.length; j++) {
+                    if (partset[j] === '**') {
+                        partset[j] = '*';
+                    }
+                }
+            }
+        }
+        const { optimizationLevel = 1 } = this.options;
+        if (optimizationLevel >= 2) {
+            // aggressive optimization for the purpose of fs walking
+            globParts = this.firstPhasePreProcess(globParts);
+            globParts = this.secondPhasePreProcess(globParts);
+        }
+        else if (optimizationLevel >= 1) {
+            // just basic optimizations to remove some .. parts
+            globParts = this.levelOneOptimize(globParts);
+        }
+        else {
+            // just collapse multiple ** portions into one
+            globParts = this.adjascentGlobstarOptimize(globParts);
+        }
+        return globParts;
+    }
+    // just get rid of adjascent ** portions
+    adjascentGlobstarOptimize(globParts) {
+        return globParts.map(parts => {
+            let gs = -1;
+            while (-1 !== (gs = parts.indexOf('**', gs + 1))) {
+                let i = gs;
+                while (parts[i + 1] === '**') {
+                    i++;
+                }
+                if (i !== gs) {
+                    parts.splice(gs, i - gs);
+                }
+            }
+            return parts;
+        });
+    }
+    // get rid of adjascent ** and resolve .. portions
+    levelOneOptimize(globParts) {
+        return globParts.map(parts => {
+            parts = parts.reduce((set, part) => {
+                const prev = set[set.length - 1];
+                if (part === '**' && prev === '**') {
+                    return set;
+                }
+                if (part === '..') {
+                    if (prev && prev !== '..' && prev !== '.' && prev !== '**') {
+                        set.pop();
+                        return set;
+                    }
+                }
+                set.push(part);
+                return set;
+            }, []);
+            return parts.length === 0 ? [''] : parts;
+        });
+    }
+    levelTwoFileOptimize(parts) {
+        if (!Array.isArray(parts)) {
+            parts = this.slashSplit(parts);
+        }
+        let didSomething = false;
+        do {
+            didSomething = false;
+            // <pre>/<e>/<rest> -> <pre>/<rest>
+            if (!this.preserveMultipleSlashes) {
+                for (let i = 1; i < parts.length - 1; i++) {
+                    const p = parts[i];
+                    // don't squeeze out UNC patterns
+                    if (i === 1 && p === '' && parts[0] === '')
+                        continue;
+                    if (p === '.' || p === '') {
+                        didSomething = true;
+                        parts.splice(i, 1);
+                        i--;
+                    }
+                }
+                if (parts[0] === '.' &&
+                    parts.length === 2 &&
+                    (parts[1] === '.' || parts[1] === '')) {
+                    didSomething = true;
+                    parts.pop();
+                }
+            }
+            // <pre>/<p>/../<rest> -> <pre>/<rest>
+            let dd = 0;
+            while (-1 !== (dd = parts.indexOf('..', dd + 1))) {
+                const p = parts[dd - 1];
+                if (p &&
+                    p !== '.' &&
+                    p !== '..' &&
+                    p !== '**' &&
+                    !(this.isWindows && /^[a-z]:$/i.test(p))) {
+                    didSomething = true;
+                    parts.splice(dd - 1, 2);
+                    dd -= 2;
+                }
+            }
+        } while (didSomething);
+        return parts.length === 0 ? [''] : parts;
+    }
+    // First phase: single-pattern processing
+    // <pre> is 1 or more portions
+    // <rest> is 1 or more portions
+    // <p> is any portion other than ., .., '', or **
+    // <e> is . or ''
+    //
+    // **/.. is *brutal* for filesystem walking performance, because
+    // it effectively resets the recursive walk each time it occurs,
+    // and ** cannot be reduced out by a .. pattern part like a regexp
+    // or most strings (other than .., ., and '') can be.
+    //
+    // <pre>/**/../<p>/<p>/<rest> -> {<pre>/../<p>/<p>/<rest>,<pre>/**/<p>/<p>/<rest>}
+    // <pre>/<e>/<rest> -> <pre>/<rest>
+    // <pre>/<p>/../<rest> -> <pre>/<rest>
+    // **/**/<rest> -> **/<rest>
+    //
+    // **/*/<rest> -> */**/<rest> <== not valid because ** doesn't follow
+    // this WOULD be allowed if ** did follow symlinks, or * didn't
+    firstPhasePreProcess(globParts) {
+        let didSomething = false;
+        do {
+            didSomething = false;
+            // <pre>/**/../<p>/<p>/<rest> -> {<pre>/../<p>/<p>/<rest>,<pre>/**/<p>/<p>/<rest>}
+            for (let parts of globParts) {
+                let gs = -1;
+                while (-1 !== (gs = parts.indexOf('**', gs + 1))) {
+                    let gss = gs;
+                    while (parts[gss + 1] === '**') {
+                        // <pre>/**/**/<rest> -> <pre>/**/<rest>
+                        gss++;
+                    }
+                    // eg, if gs is 2 and gss is 4, that means we have 3 **
+                    // parts, and can remove 2 of them.
+                    if (gss > gs) {
+                        parts.splice(gs + 1, gss - gs);
+                    }
+                    let next = parts[gs + 1];
+                    const p = parts[gs + 2];
+                    const p2 = parts[gs + 3];
+                    if (next !== '..')
+                        continue;
+                    if (!p ||
+                        p === '.' ||
+                        p === '..' ||
+                        !p2 ||
+                        p2 === '.' ||
+                        p2 === '..') {
+                        continue;
+                    }
+                    didSomething = true;
+                    // edit parts in place, and push the new one
+                    parts.splice(gs, 1);
+                    const other = parts.slice(0);
+                    other[gs] = '**';
+                    globParts.push(other);
+                    gs--;
+                }
+                // <pre>/<e>/<rest> -> <pre>/<rest>
+                if (!this.preserveMultipleSlashes) {
+                    for (let i = 1; i < parts.length - 1; i++) {
+                        const p = parts[i];
+                        // don't squeeze out UNC patterns
+                        if (i === 1 && p === '' && parts[0] === '')
+                            continue;
+                        if (p === '.' || p === '') {
+                            didSomething = true;
+                            parts.splice(i, 1);
+                            i--;
+                        }
+                    }
+                    if (parts[0] === '.' &&
+                        parts.length === 2 &&
+                        (parts[1] === '.' || parts[1] === '')) {
+                        didSomething = true;
+                        parts.pop();
+                    }
+                }
+                // <pre>/<p>/../<rest> -> <pre>/<rest>
+                let dd = 0;
+                while (-1 !== (dd = parts.indexOf('..', dd + 1))) {
+                    const p = parts[dd - 1];
+                    if (p && p !== '.' && p !== '..' && p !== '**') {
+                        didSomething = true;
+                        const needDot = dd === 1 && parts[dd + 1] === '**';
+                        const splin = needDot ? ['.'] : [];
+                        parts.splice(dd - 1, 2, ...splin);
+                        if (parts.length === 0)
+                            parts.push('');
+                        dd -= 2;
+                    }
+                }
+            }
+        } while (didSomething);
+        return globParts;
+    }
+    // second phase: multi-pattern dedupes
+    // {<pre>/*/<rest>,<pre>/<p>/<rest>} -> <pre>/*/<rest>
+    // {<pre>/<rest>,<pre>/<rest>} -> <pre>/<rest>
+    // {<pre>/**/<rest>,<pre>/<rest>} -> <pre>/**/<rest>
+    //
+    // {<pre>/**/<rest>,<pre>/**/<p>/<rest>} -> <pre>/**/<rest>
+    // ^-- not valid because ** doens't follow symlinks
+    secondPhasePreProcess(globParts) {
+        for (let i = 0; i < globParts.length - 1; i++) {
+            for (let j = i + 1; j < globParts.length; j++) {
+                const matched = this.partsMatch(globParts[i], globParts[j], !this.preserveMultipleSlashes);
+                if (matched) {
+                    globParts[i] = [];
+                    globParts[j] = matched;
+                    break;
+                }
+            }
+        }
+        return globParts.filter(gs => gs.length);
+    }
+    partsMatch(a, b, emptyGSMatch = false) {
+        let ai = 0;
+        let bi = 0;
+        let result = [];
+        let which = '';
+        while (ai < a.length && bi < b.length) {
+            if (a[ai] === b[bi]) {
+                result.push(which === 'b' ? b[bi] : a[ai]);
+                ai++;
+                bi++;
+            }
+            else if (emptyGSMatch && a[ai] === '**' && b[bi] === a[ai + 1]) {
+                result.push(a[ai]);
+                ai++;
+            }
+            else if (emptyGSMatch && b[bi] === '**' && a[ai] === b[bi + 1]) {
+                result.push(b[bi]);
+                bi++;
+            }
+            else if (a[ai] === '*' &&
+                b[bi] &&
+                (this.options.dot || !b[bi].startsWith('.')) &&
+                b[bi] !== '**') {
+                if (which === 'b')
+                    return false;
+                which = 'a';
+                result.push(a[ai]);
+                ai++;
+                bi++;
+            }
+            else if (b[bi] === '*' &&
+                a[ai] &&
+                (this.options.dot || !a[ai].startsWith('.')) &&
+                a[ai] !== '**') {
+                if (which === 'a')
+                    return false;
+                which = 'b';
+                result.push(b[bi]);
+                ai++;
+                bi++;
+            }
+            else {
+                return false;
+            }
+        }
+        // if we fall out of the loop, it means they two are identical
+        // as long as their lengths match
+        return a.length === b.length && result;
+    }
+    parseNegate() {
+        if (this.nonegate)
+            return;
+        const pattern = this.pattern;
+        let negate = false;
+        let negateOffset = 0;
+        for (let i = 0; i < pattern.length && pattern.charAt(i) === '!'; i++) {
+            negate = !negate;
+            negateOffset++;
+        }
+        if (negateOffset)
+            this.pattern = pattern.slice(negateOffset);
+        this.negate = negate;
+    }
+    // set partial to true to test if, for example,
+    // "/a/b" matches the start of "/*/b/*/d"
+    // Partial means, if you run out of file before you run
+    // out of pattern, then that's fine, as long as all
+    // the parts match.
+    matchOne(file, pattern, partial = false) {
+        let fileStartIndex = 0;
+        let patternStartIndex = 0;
+        // UNC paths like //?/X:/... can match X:/... and vice versa
+        // Drive letters in absolute drive or unc paths are always compared
+        // case-insensitively.
+        if (this.isWindows) {
+            const fileDrive = typeof file[0] === 'string' && /^[a-z]:$/i.test(file[0]);
+            const fileUNC = !fileDrive &&
+                file[0] === '' &&
+                file[1] === '' &&
+                file[2] === '?' &&
+                /^[a-z]:$/i.test(file[3]);
+            const patternDrive = typeof pattern[0] === 'string' && /^[a-z]:$/i.test(pattern[0]);
+            const patternUNC = !patternDrive &&
+                pattern[0] === '' &&
+                pattern[1] === '' &&
+                pattern[2] === '?' &&
+                typeof pattern[3] === 'string' &&
+                /^[a-z]:$/i.test(pattern[3]);
+            const fdi = fileUNC ? 3
+                : fileDrive ? 0
+                    : undefined;
+            const pdi = patternUNC ? 3
+                : patternDrive ? 0
+                    : undefined;
+            if (typeof fdi === 'number' && typeof pdi === 'number') {
+                const [fd, pd] = [
+                    file[fdi],
+                    pattern[pdi],
+                ];
+                // start matching at the drive letter index of each
+                if (fd.toLowerCase() === pd.toLowerCase()) {
+                    pattern[pdi] = fd;
+                    patternStartIndex = pdi;
+                    fileStartIndex = fdi;
+                }
+            }
+        }
+        // resolve and reduce . and .. portions in the file as well.
+        // don't need to do the second phase, because it's only one string[]
+        const { optimizationLevel = 1 } = this.options;
+        if (optimizationLevel >= 2) {
+            file = this.levelTwoFileOptimize(file);
+        }
+        if (pattern.includes(GLOBSTAR)) {
+            return this.#matchGlobstar(file, pattern, partial, fileStartIndex, patternStartIndex);
+        }
+        return this.#matchOne(file, pattern, partial, fileStartIndex, patternStartIndex);
+    }
+    #matchGlobstar(file, pattern, partial, fileIndex, patternIndex) {
+        // split the pattern into head, tail, and middle of ** delimited parts
+        const firstgs = pattern.indexOf(GLOBSTAR, patternIndex);
+        const lastgs = pattern.lastIndexOf(GLOBSTAR);
+        // split the pattern up into globstar-delimited sections
+        // the tail has to be at the end, and the others just have
+        // to be found in order from the head.
+        const [head, body, tail] = partial ?
+            [
+                pattern.slice(patternIndex, firstgs),
+                pattern.slice(firstgs + 1),
+                [],
+            ]
+            : [
+                pattern.slice(patternIndex, firstgs),
+                pattern.slice(firstgs + 1, lastgs),
+                pattern.slice(lastgs + 1),
+            ];
+        // check the head, from the current file/pattern index.
+        if (head.length) {
+            const fileHead = file.slice(fileIndex, fileIndex + head.length);
+            if (!this.#matchOne(fileHead, head, partial, 0, 0)) {
+                return false;
+            }
+            fileIndex += head.length;
+            patternIndex += head.length;
+        }
+        // now we know the head matches!
+        // if the last portion is not empty, it MUST match the end
+        // check the tail
+        let fileTailMatch = 0;
+        if (tail.length) {
+            // if head + tail > file, then we cannot possibly match
+            if (tail.length + fileIndex > file.length)
+                return false;
+            // try to match the tail
+            let tailStart = file.length - tail.length;
+            if (this.#matchOne(file, tail, partial, tailStart, 0)) {
+                fileTailMatch = tail.length;
+            }
+            else {
+                // affordance for stuff like a/**/* matching a/b/
+                // if the last file portion is '', and there's more to the pattern
+                // then try without the '' bit.
+                if (file[file.length - 1] !== '' ||
+                    fileIndex + tail.length === file.length) {
+                    return false;
+                }
+                tailStart--;
+                if (!this.#matchOne(file, tail, partial, tailStart, 0)) {
+                    return false;
+                }
+                fileTailMatch = tail.length + 1;
+            }
+        }
+        // now we know the tail matches!
+        // the middle is zero or more portions wrapped in **, possibly
+        // containing more ** sections.
+        // so a/**/b/**/c/**/d has become **/b/**/c/**
+        // if it's empty, it means a/**/b, just verify we have no bad dots
+        // if there's no tail, so it ends on /**, then we must have *something*
+        // after the head, or it's not a matc
+        if (!body.length) {
+            let sawSome = !!fileTailMatch;
+            for (let i = fileIndex; i < file.length - fileTailMatch; i++) {
+                const f = String(file[i]);
+                sawSome = true;
+                if (f === '.' ||
+                    f === '..' ||
+                    (!this.options.dot && f.startsWith('.'))) {
+                    return false;
+                }
+            }
+            // in partial mode, we just need to get past all file parts
+            return partial || sawSome;
+        }
+        // now we know that there's one or more body sections, which can
+        // be matched anywhere from the 0 index (because the head was pruned)
+        // through to the length-fileTailMatch index.
+        // split the body up into sections, and note the minimum index it can
+        // be found at (start with the length of all previous segments)
+        // [section, before, after]
+        const bodySegments = [[[], 0]];
+        let currentBody = bodySegments[0];
+        let nonGsParts = 0;
+        const nonGsPartsSums = [0];
+        for (const b of body) {
+            if (b === GLOBSTAR) {
+                nonGsPartsSums.push(nonGsParts);
+                currentBody = [[], 0];
+                bodySegments.push(currentBody);
+            }
+            else {
+                currentBody[0].push(b);
+                nonGsParts++;
+            }
+        }
+        let i = bodySegments.length - 1;
+        const fileLength = file.length - fileTailMatch;
+        for (const b of bodySegments) {
+            b[1] = fileLength - (nonGsPartsSums[i--] + b[0].length);
+        }
+        return !!this.#matchGlobStarBodySections(file, bodySegments, fileIndex, 0, partial, 0, !!fileTailMatch);
+    }
+    // return false for "nope, not matching"
+    // return null for "not matching, cannot keep trying"
+    #matchGlobStarBodySections(file, 
+    // pattern section, last possible position for it
+    bodySegments, fileIndex, bodyIndex, partial, globStarDepth, sawTail) {
+        // take the first body segment, and walk from fileIndex to its "after"
+        // value at the end
+        // If it doesn't match at that position, we increment, until we hit
+        // that final possible position, and give up.
+        // If it does match, then advance and try to rest.
+        // If any of them fail we keep walking forward.
+        // this is still a bit recursively painful, but it's more constrained
+        // than previous implementations, because we never test something that
+        // can't possibly be a valid matching condition.
+        const bs = bodySegments[bodyIndex];
+        if (!bs) {
+            // just make sure that there's no bad dots
+            for (let i = fileIndex; i < file.length; i++) {
+                sawTail = true;
+                const f = file[i];
+                if (f === '.' ||
+                    f === '..' ||
+                    (!this.options.dot && f.startsWith('.'))) {
+                    return false;
+                }
+            }
+            return sawTail;
+        }
+        // have a non-globstar body section to test
+        const [body, after] = bs;
+        while (fileIndex <= after) {
+            const m = this.#matchOne(file.slice(0, fileIndex + body.length), body, partial, fileIndex, 0);
+            // if limit exceeded, no match. intentional false negative,
+            // acceptable break in correctness for security.
+            if (m && globStarDepth < this.maxGlobstarRecursion) {
+                // match! see if the rest match. if so, we're done!
+                const sub = this.#matchGlobStarBodySections(file, bodySegments, fileIndex + body.length, bodyIndex + 1, partial, globStarDepth + 1, sawTail);
+                if (sub !== false) {
+                    return sub;
+                }
+            }
+            const f = file[fileIndex];
+            if (f === '.' ||
+                f === '..' ||
+                (!this.options.dot && f.startsWith('.'))) {
+                return false;
+            }
+            fileIndex++;
+        }
+        // walked off. no point continuing
+        return partial || null;
+    }
+    #matchOne(file, pattern, partial, fileIndex, patternIndex) {
+        let fi;
+        let pi;
+        let pl;
+        let fl;
+        for (fi = fileIndex,
+            pi = patternIndex,
+            fl = file.length,
+            pl = pattern.length; fi < fl && pi < pl; fi++, pi++) {
+            this.debug('matchOne loop');
+            let p = pattern[pi];
+            let f = file[fi];
+            this.debug(pattern, p, f);
+            // should be impossible.
+            // some invalid regexp stuff in the set.
+            /* c8 ignore start */
+            if (p === false || p === GLOBSTAR) {
+                return false;
+            }
+            /* c8 ignore stop */
+            // something other than **
+            // non-magic patterns just have to match exactly
+            // patterns with magic have been turned into regexps.
+            let hit;
+            if (typeof p === 'string') {
+                hit = f === p;
+                this.debug('string match', p, f, hit);
+            }
+            else {
+                hit = p.test(f);
+                this.debug('pattern match', p, f, hit);
+            }
+            if (!hit)
+                return false;
+        }
+        // Note: ending in / means that we'll get a final ""
+        // at the end of the pattern.  This can only match a
+        // corresponding "" at the end of the file.
+        // If the file ends in /, then it can only match a
+        // a pattern that ends in /, unless the pattern just
+        // doesn't have any more for it. But, a/b/ should *not*
+        // match "a/b/*", even though "" matches against the
+        // [^/]*? pattern, except in partial mode, where it might
+        // simply not be reached yet.
+        // However, a/b/ should still satisfy a/*
+        // now either we fell off the end of the pattern, or we're done.
+        if (fi === fl && pi === pl) {
+            // ran out of pattern and filename at the same time.
+            // an exact hit!
+            return true;
+        }
+        else if (fi === fl) {
+            // ran out of file, but still had pattern left.
+            // this is ok if we're doing the match as part of
+            // a glob fs traversal.
+            return partial;
+        }
+        else if (pi === pl) {
+            // ran out of pattern, still have file left.
+            // this is only acceptable if we're on the very last
+            // empty segment of a file with a trailing slash.
+            // a/* should match a/b/
+            return fi === fl - 1 && file[fi] === '';
+            /* c8 ignore start */
+        }
+        else {
+            // should be unreachable.
+            throw new Error('wtf?');
+        }
+        /* c8 ignore stop */
+    }
+    braceExpand() {
+        return braceExpand(this.pattern, this.options);
+    }
+    parse(pattern) {
+        assertValidPattern(pattern);
+        const options = this.options;
+        // shortcuts
+        if (pattern === '**')
+            return GLOBSTAR;
+        if (pattern === '')
+            return '';
+        // far and away, the most common glob pattern parts are
+        // *, *.*, and *.<ext>  Add a fast check method for those.
+        let m;
+        let fastTest = null;
+        if ((m = pattern.match(starRE))) {
+            fastTest = options.dot ? starTestDot : starTest;
+        }
+        else if ((m = pattern.match(starDotExtRE))) {
+            fastTest = (options.nocase ?
+                options.dot ?
+                    starDotExtTestNocaseDot
+                    : starDotExtTestNocase
+                : options.dot ? starDotExtTestDot
+                    : starDotExtTest)(m[1]);
+        }
+        else if ((m = pattern.match(qmarksRE))) {
+            fastTest = (options.nocase ?
+                options.dot ?
+                    qmarksTestNocaseDot
+                    : qmarksTestNocase
+                : options.dot ? qmarksTestDot
+                    : qmarksTest)(m);
+        }
+        else if ((m = pattern.match(starDotStarRE))) {
+            fastTest = options.dot ? starDotStarTestDot : starDotStarTest;
+        }
+        else if ((m = pattern.match(dotStarRE))) {
+            fastTest = dotStarTest;
+        }
+        const re = AST.fromGlob(pattern, this.options).toMMPattern();
+        if (fastTest && typeof re === 'object') {
+            // Avoids overriding in frozen environments
+            Reflect.defineProperty(re, 'test', { value: fastTest });
+        }
+        return re;
+    }
+    makeRe() {
+        if (this.regexp || this.regexp === false)
+            return this.regexp;
+        // at this point, this.set is a 2d array of partial
+        // pattern strings, or "**".
+        //
+        // It's better to use .match().  This function shouldn't
+        // be used, really, but it's pretty convenient sometimes,
+        // when you just want to work with a regex.
+        const set = this.set;
+        if (!set.length) {
+            this.regexp = false;
+            return this.regexp;
+        }
+        const options = this.options;
+        const twoStar = options.noglobstar ? star
+            : options.dot ? twoStarDot
+                : twoStarNoDot;
+        const flags = new Set(options.nocase ? ['i'] : []);
+        // regexpify non-globstar patterns
+        // if ** is only item, then we just do one twoStar
+        // if ** is first, and there are more, prepend (\/|twoStar\/)? to next
+        // if ** is last, append (\/twoStar|) to previous
+        // if ** is in the middle, append (\/|\/twoStar\/) to previous
+        // then filter out GLOBSTAR symbols
+        let re = set
+            .map(pattern => {
+            const pp = pattern.map(p => {
+                if (p instanceof RegExp) {
+                    for (const f of p.flags.split(''))
+                        flags.add(f);
+                }
+                return (typeof p === 'string' ? regExpEscape(p)
+                    : p === GLOBSTAR ? GLOBSTAR
+                        : p._src);
+            });
+            pp.forEach((p, i) => {
+                const next = pp[i + 1];
+                const prev = pp[i - 1];
+                if (p !== GLOBSTAR || prev === GLOBSTAR) {
+                    return;
+                }
+                if (prev === undefined) {
+                    if (next !== undefined && next !== GLOBSTAR) {
+                        pp[i + 1] = '(?:\\/|' + twoStar + '\\/)?' + next;
+                    }
+                    else {
+                        pp[i] = twoStar;
+                    }
+                }
+                else if (next === undefined) {
+                    pp[i - 1] = prev + '(?:\\/|\\/' + twoStar + ')?';
+                }
+                else if (next !== GLOBSTAR) {
+                    pp[i - 1] = prev + '(?:\\/|\\/' + twoStar + '\\/)' + next;
+                    pp[i + 1] = GLOBSTAR;
+                }
+            });
+            const filtered = pp.filter(p => p !== GLOBSTAR);
+            // For partial matches, we need to make the pattern match
+            // any prefix of the full path. We do this by generating
+            // alternative patterns that match progressively longer prefixes.
+            if (this.partial && filtered.length >= 1) {
+                const prefixes = [];
+                for (let i = 1; i <= filtered.length; i++) {
+                    prefixes.push(filtered.slice(0, i).join('/'));
+                }
+                return '(?:' + prefixes.join('|') + ')';
+            }
+            return filtered.join('/');
+        })
+            .join('|');
+        // need to wrap in parens if we had more than one thing with |,
+        // otherwise only the first will be anchored to ^ and the last to $
+        const [open, close] = set.length > 1 ? ['(?:', ')'] : ['', ''];
+        // must match entire pattern
+        // ending in a * or ** will make it less strict.
+        re = '^' + open + re + close + '$';
+        // In partial mode, '/' should always match as it's a valid prefix for any pattern
+        if (this.partial) {
+            re = '^(?:\\/|' + open + re.slice(1, -1) + close + ')$';
+        }
+        // can match anything, as long as it's not this.
+        if (this.negate)
+            re = '^(?!' + re + ').+$';
+        try {
+            this.regexp = new RegExp(re, [...flags].join(''));
+            /* c8 ignore start */
+        }
+        catch {
+            // should be impossible
+            this.regexp = false;
+        }
+        /* c8 ignore stop */
+        return this.regexp;
+    }
+    slashSplit(p) {
+        // if p starts with // on windows, we preserve that
+        // so that UNC paths aren't broken.  Otherwise, any number of
+        // / characters are coalesced into one, unless
+        // preserveMultipleSlashes is set to true.
+        if (this.preserveMultipleSlashes) {
+            return p.split('/');
+        }
+        else if (this.isWindows && /^\/\/[^/]+/.test(p)) {
+            // add an extra '' for the one we lose
+            return ['', ...p.split(/\/+/)];
+        }
+        else {
+            return p.split(/\/+/);
+        }
+    }
+    match(f, partial = this.partial) {
+        this.debug('match', f, this.pattern);
+        // short-circuit in the case of busted things.
+        // comments, etc.
+        if (this.comment) {
+            return false;
+        }
+        if (this.empty) {
+            return f === '';
+        }
+        if (f === '/' && partial) {
+            return true;
+        }
+        const options = this.options;
+        // windows: need to use /, not \
+        if (this.isWindows) {
+            f = f.split('\\').join('/');
+        }
+        // treat the test path as a set of pathparts.
+        const ff = this.slashSplit(f);
+        this.debug(this.pattern, 'split', ff);
+        // just ONE of the pattern sets in this.set needs to match
+        // in order for it to be valid.  If negating, then just one
+        // match means that we have failed.
+        // Either way, return on the first hit.
+        const set = this.set;
+        this.debug(this.pattern, 'set', set);
+        // Find the basename of the path by looking for the last non-empty segment
+        let filename = ff[ff.length - 1];
+        if (!filename) {
+            for (let i = ff.length - 2; !filename && i >= 0; i--) {
+                filename = ff[i];
+            }
+        }
+        for (const pattern of set) {
+            let file = ff;
+            if (options.matchBase && pattern.length === 1) {
+                file = [filename];
+            }
+            const hit = this.matchOne(file, pattern, partial);
+            if (hit) {
+                if (options.flipNegate) {
+                    return true;
+                }
+                return !this.negate;
+            }
+        }
+        // didn't get any hits.  this is success if it's a negative
+        // pattern, failure otherwise.
+        if (options.flipNegate) {
+            return false;
+        }
+        return this.negate;
+    }
+    static defaults(def) {
+        return minimatch.defaults(def).Minimatch;
+    }
+}
+/* c8 ignore stop */
+minimatch.AST = AST;
+minimatch.Minimatch = Minimatch;
+minimatch.escape = escape;
+minimatch.unescape = unescape;
+
+//#region src/index.ts
+function readdir(dir, strict) {
+	return new Promise((resolve$1, reject) => {
+		fs.readdir(dir, { withFileTypes: true }, (err, files) => {
+			if (err) switch (err.code) {
+				case "ENOTDIR":
+					if (strict) reject(err);
+else resolve$1([]);
+					break;
+				case "ENOTSUP":
+				case "ENOENT":
+				case "ENAMETOOLONG":
+				case "UNKNOWN":
+					resolve$1([]);
+					break;
+				case "ELOOP":
+				default:
+					reject(err);
+					break;
+			}
+else resolve$1(files);
+		});
+	});
+}
+function getStat(file, followSymlinks) {
+	return new Promise((resolve$1) => {
+		const statFunc = followSymlinks ? fs.stat : fs.lstat;
+		statFunc(file, (err, stats) => {
+			if (err) switch (err.code) {
+				case "ENOENT":
+					if (followSymlinks) resolve$1(getStat(file, false));
+else resolve$1(null);
+					break;
+				default:
+					resolve$1(null);
+					break;
+			}
+else resolve$1(stats);
+		});
+	});
+}
+async function* exploreWalkAsync(dir, path, followSymlinks, useStat, shouldSkip, strict) {
+	let files = await readdir(path + dir, strict);
+	for (const file of files) {
+		let name = file.name;
+		const filename = dir + "/" + name;
+		const relative = filename.slice(1);
+		const absolute = path + "/" + relative;
+		let stat = file;
+		if (useStat || followSymlinks) stat = await getStat(absolute, followSymlinks) ?? stat;
+		if (stat.isDirectory()) {
+			if (!shouldSkip(relative)) {
+				yield {
+					relative,
+					absolute,
+					stat
+				};
+				yield* exploreWalkAsync(filename, path, followSymlinks, useStat, shouldSkip, false);
+			}
+		} else yield {
+			relative,
+			absolute,
+			stat
+		};
+	}
+}
+async function* explore(path, followSymlinks, useStat, shouldSkip) {
+	yield* exploreWalkAsync("", path, followSymlinks, useStat, shouldSkip, true);
+}
+function readOptions(options) {
+	return {
+		pattern: options.pattern,
+		dot: !!options.dot,
+		noglobstar: !!options.noglobstar,
+		matchBase: !!options.matchBase,
+		nocase: !!options.nocase,
+		ignore: options.ignore,
+		skip: options.skip,
+		follow: !!options.follow,
+		stat: !!options.stat,
+		nodir: !!options.nodir,
+		mark: !!options.mark,
+		silent: !!options.silent,
+		absolute: !!options.absolute
+	};
+}
+var ReaddirGlob$1 = class ReaddirGlob extends EventEmitter {
+	options;
+	matchers;
+	ignoreMatchers;
+	skipMatchers;
+	paused;
+	aborted;
+	inactive;
+	iterator;
+	constructor(cwd, options, cb) {
+		super();
+		if (typeof options === "function") {
+			cb = options;
+			options = undefined;
+		}
+		this.options = readOptions(options || {});
+		this.matchers = [];
+		if (this.options.pattern) {
+			const matchers = Array.isArray(this.options.pattern) ? this.options.pattern : [this.options.pattern];
+			this.matchers = matchers.map((m) => new Minimatch(m, {
+				dot: this.options.dot,
+				noglobstar: this.options.noglobstar,
+				matchBase: this.options.matchBase,
+				nocase: this.options.nocase
+			}));
+		}
+		this.ignoreMatchers = [];
+		if (this.options.ignore) {
+			const ignorePatterns = Array.isArray(this.options.ignore) ? this.options.ignore : [this.options.ignore];
+			this.ignoreMatchers = ignorePatterns.map((ignore) => new Minimatch(ignore, { dot: true }));
+		}
+		this.skipMatchers = [];
+		if (this.options.skip) {
+			const skipPatterns = Array.isArray(this.options.skip) ? this.options.skip : [this.options.skip];
+			this.skipMatchers = skipPatterns.map((skip) => new Minimatch(skip, { dot: true }));
+		}
+		this.iterator = explore(resolve(cwd || "."), this.options.follow, this.options.stat, this._shouldSkipDirectory.bind(this));
+		this.paused = false;
+		this.inactive = false;
+		this.aborted = false;
+		if (cb) {
+			const nonNullCb = cb;
+			const matches = [];
+			this.on("match", (match) => matches.push(this.options.absolute ? match.absolute : match.relative));
+			this.on("error", (err) => nonNullCb(err));
+			this.on("end", () => nonNullCb(null, matches));
+		}
+		setTimeout(() => this._next());
+	}
+	_shouldSkipDirectory(relative) {
+		return this.skipMatchers.some((m) => m.match(relative));
+	}
+	_fileMatches(relative, isDirectory) {
+		const file = relative + (isDirectory ? "/" : "");
+		return (this.matchers.length === 0 || this.matchers.some((m) => m.match(file))) && !this.ignoreMatchers.some((m) => m.match(file)) && (!this.options.nodir || !isDirectory);
+	}
+	_next() {
+		if (!this.paused && !this.aborted) this.iterator.next().then((obj) => {
+			if (!obj.done) {
+				const isDirectory = obj.value.stat.isDirectory();
+				if (this._fileMatches(obj.value.relative, isDirectory)) {
+					let relative = obj.value.relative;
+					let absolute = obj.value.absolute;
+					if (this.options.mark && isDirectory) {
+						relative += "/";
+						absolute += "/";
+					}
+					if (this.options.stat) this.emit("match", {
+						relative,
+						absolute,
+						stat: obj.value.stat
+					});
+else this.emit("match", {
+						relative,
+						absolute
+					});
+				}
+				this._next();
+			} else this.emit("end");
+		}).catch((err) => {
+			this.abort();
+			this.emit("error", err);
+			if (!err.code && !this.options.silent) console.error(err);
+		});
+else this.inactive = true;
+	}
+	abort() {
+		this.aborted = true;
+	}
+	pause() {
+		this.paused = true;
+	}
+	resume() {
+		this.paused = false;
+		if (this.inactive) {
+			this.inactive = false;
+			this._next();
+		}
+	}
+};
+const readdirGlob = (pattern, options, cb) => new ReaddirGlob$1(pattern, options, cb);
+readdirGlob.ReaddirGlob = ReaddirGlob$1;
+var src_default = readdirGlob;
+
+var lazystreamExports = requireLazystream();
+
+const ERROR_CODES = {
+  ABORTED: "archive was aborted",
+  DIRECTORYDIRPATHREQUIRED:
+    "diretory dirpath argument must be a non-empty string value",
+  DIRECTORYFUNCTIONINVALIDDATA:
+    "invalid data returned by directory custom data function",
+  ENTRYNAMEREQUIRED: "entry name must be a non-empty string value",
+  FILEFILEPATHREQUIRED:
+    "file filepath argument must be a non-empty string value",
+  FINALIZING: "archive already finalizing",
+  QUEUECLOSED: "queue closed",
+  NOENDMETHOD: "no suitable finalize/end method defined by module",
+  DIRECTORYNOTSUPPORTED: "support for directory entries not defined by module",
+  FORMATSET: "archive format already set",
+  INPUTSTEAMBUFFERREQUIRED:
+    "input source must be valid Stream or Buffer instance",
+  MODULESET: "module already set",
+  SYMLINKNOTSUPPORTED: "support for symlink entries not defined by module",
+  SYMLINKFILEPATHREQUIRED:
+    "symlink filepath argument must be a non-empty string value",
+  SYMLINKTARGETREQUIRED:
+    "symlink target argument must be a non-empty string value",
+  ENTRYNOTSUPPORTED: "entry not supported",
+};
+
+function ArchiverError(code, data) {
+  Error.captureStackTrace(this, this.constructor);
+  //this.name = this.constructor.name;
+  this.message = ERROR_CODES[code] || code;
+  this.code = code;
+  this.data = data;
+}
+require$$0$3.inherits(ArchiverError, Error);
+
+var oursExports = requireOurs();
+
+var normalizePathExports = requireNormalizePath();
+var normalizePath = /*@__PURE__*/getDefaultExportFromCjs(normalizePathExports);
+
+function dateify$1(dateish) {
+  dateish = dateish || new Date();
+
+  if (dateish instanceof Date) {
+    dateish = dateish;
+  } else if (typeof dateish === "string") {
+    dateish = new Date(dateish);
+  } else {
+    dateish = new Date();
+  }
+
+  return dateish;
+}
+
+function normalizeInputSource$1(source) {
+  if (source === null) {
+    return Buffer.alloc(0);
+  } else if (typeof source === "string") {
+    return Buffer.from(source);
+  } else if (isStream(source)) {
+    // Always pipe through a PassThrough stream to guarantee pausing the stream if it's already flowing,
+    // since it will only be processed in a (distant) future iteration of the event loop, and will lose
+    // data if already flowing now.
+    return source.pipe(new oursExports.PassThrough());
+  }
+
+  return source;
+}
+
+function sanitizePath$1(filepath) {
+  return normalizePath(filepath, false)
+    .replace(/^\w+:/, "")
+    .replace(/^(\.\.\/|\/)+/, "");
+}
+
+function trailingSlashIt(str) {
+  return str.slice(-1) !== "/" ? str + "/" : str;
+}
+
+const { ReaddirGlob } = src_default;
+const win32 = process.platform === "win32";
+
+class Archiver extends oursExports.Transform {
+  _supportsDirectory = false;
+  _supportsSymlink = false;
+
+  /**
+   * @constructor
+   * @param {String} format The archive format to use.
+   * @param {(CoreOptions|TransformOptions)} options See also {@link ZipOptions} and {@link TarOptions}.
+   */
+  constructor(options) {
+    options = {
+      highWaterMark: 1024 * 1024,
+      statConcurrency: 4,
+      ...options,
+    };
+    super(options);
+    this.options = options;
+    this._format = false;
+    this._module = false;
+    this._pending = 0;
+    this._pointer = 0;
+    this._entriesCount = 0;
+    this._entriesProcessedCount = 0;
+    this._fsEntriesTotalBytes = 0;
+    this._fsEntriesProcessedBytes = 0;
+    this._queue = queue(this._onQueueTask.bind(this), 1);
+    this._queue.drain(this._onQueueDrain.bind(this));
+    this._statQueue = queue(
+      this._onStatQueueTask.bind(this),
+      options.statConcurrency,
+    );
+    this._statQueue.drain(this._onQueueDrain.bind(this));
+    this._state = {
+      aborted: false,
+      finalize: false,
+      finalizing: false,
+      finalized: false,
+      modulePiped: false,
+    };
+    this._streams = [];
+  }
+
+  /**
+   * Internal logic for `abort`.
+   *
+   * @private
+   * @return void
+   */
+  _abort() {
+    this._state.aborted = true;
+    this._queue.kill();
+    this._statQueue.kill();
+    if (this._queue.idle()) {
+      this._shutdown();
+    }
+  }
+  /**
+   * Internal helper for appending files.
+   *
+   * @private
+   * @param  {String} filepath The source filepath.
+   * @param  {EntryData} data The entry data.
+   * @return void
+   */
+  _append(filepath, data) {
+    data = data || {};
+    let task = {
+      source: null,
+      filepath: filepath,
+    };
+    if (!data.name) {
+      data.name = filepath;
+    }
+    data.sourcePath = filepath;
+    task.data = data;
+    this._entriesCount++;
+    if (data.stats && data.stats instanceof Stats) {
+      task = this._updateQueueTaskWithStats(task, data.stats);
+      if (task) {
+        if (data.stats.size) {
+          this._fsEntriesTotalBytes += data.stats.size;
+        }
+        this._queue.push(task);
+      }
+    } else {
+      this._statQueue.push(task);
+    }
+  }
+  /**
+   * Internal logic for `finalize`.
+   *
+   * @private
+   * @return void
+   */
+  _finalize() {
+    if (
+      this._state.finalizing ||
+      this._state.finalized ||
+      this._state.aborted
+    ) {
+      return;
+    }
+    this._state.finalizing = true;
+    this._moduleFinalize();
+    this._state.finalizing = false;
+    this._state.finalized = true;
+  }
+  /**
+   * Checks the various state variables to determine if we can `finalize`.
+   *
+   * @private
+   * @return {Boolean}
+   */
+  _maybeFinalize() {
+    if (
+      this._state.finalizing ||
+      this._state.finalized ||
+      this._state.aborted
+    ) {
+      return false;
+    }
+    if (
+      this._state.finalize &&
+      this._pending === 0 &&
+      this._queue.idle() &&
+      this._statQueue.idle()
+    ) {
+      this._finalize();
+      return true;
+    }
+    return false;
+  }
+  /**
+   * Appends an entry to the module.
+   *
+   * @private
+   * @fires  Archiver#entry
+   * @param  {(Buffer|Stream)} source
+   * @param  {EntryData} data
+   * @param  {Function} callback
+   * @return void
+   */
+  _moduleAppend(source, data, callback) {
+    if (this._state.aborted) {
+      callback();
+      return;
+    }
+    this._module.append(
+      source,
+      data,
+      function (err) {
+        this._task = null;
+        if (this._state.aborted) {
+          this._shutdown();
+          return;
+        }
+        if (err) {
+          this.emit("error", err);
+          setImmediate(callback);
+          return;
+        }
+        /**
+         * Fires when the entry's input has been processed and appended to the archive.
+         *
+         * @event Archiver#entry
+         * @type {EntryData}
+         */
+        this.emit("entry", data);
+        this._entriesProcessedCount++;
+        if (data.stats && data.stats.size) {
+          this._fsEntriesProcessedBytes += data.stats.size;
+        }
+        /**
+         * @event Archiver#progress
+         * @type {ProgressData}
+         */
+        this.emit("progress", {
+          entries: {
+            total: this._entriesCount,
+            processed: this._entriesProcessedCount,
+          },
+          fs: {
+            totalBytes: this._fsEntriesTotalBytes,
+            processedBytes: this._fsEntriesProcessedBytes,
+          },
+        });
+        setImmediate(callback);
+      }.bind(this),
+    );
+  }
+  /**
+   * Finalizes the module.
+   *
+   * @private
+   * @return void
+   */
+  _moduleFinalize() {
+    if (typeof this._module.finalize === "function") {
+      this._module.finalize();
+    } else if (typeof this._module.end === "function") {
+      this._module.end();
+    } else {
+      this.emit("error", new ArchiverError("NOENDMETHOD"));
+    }
+  }
+  /**
+   * Pipes the module to our internal stream with error bubbling.
+   *
+   * @private
+   * @return void
+   */
+  _modulePipe() {
+    this._module.on("error", this._onModuleError.bind(this));
+    this._module.pipe(this);
+    this._state.modulePiped = true;
+  }
+  /**
+   * Unpipes the module from our internal stream.
+   *
+   * @private
+   * @return void
+   */
+  _moduleUnpipe() {
+    this._module.unpipe(this);
+    this._state.modulePiped = false;
+  }
+  /**
+   * Normalizes entry data with fallbacks for key properties.
+   *
+   * @private
+   * @param  {Object} data
+   * @param  {fs.Stats} stats
+   * @return {Object}
+   */
+  _normalizeEntryData(data, stats) {
+    data = {
+      type: "file",
+      name: null,
+      date: null,
+      mode: null,
+      prefix: null,
+      sourcePath: null,
+      stats: false,
+      ...data,
+    };
+    if (stats && data.stats === false) {
+      data.stats = stats;
+    }
+    let isDir = data.type === "directory";
+    if (data.name) {
+      if (typeof data.prefix === "string" && "" !== data.prefix) {
+        data.name = data.prefix + "/" + data.name;
+        data.prefix = null;
+      }
+      data.name = sanitizePath$1(data.name);
+      if (data.type !== "symlink" && data.name.slice(-1) === "/") {
+        isDir = true;
+        data.type = "directory";
+      } else if (isDir) {
+        data.name += "/";
+      }
+    }
+    // 511 === 0777; 493 === 0755; 438 === 0666; 420 === 0644
+    if (typeof data.mode === "number") {
+      if (win32) {
+        data.mode &= 511;
+      } else {
+        data.mode &= 4095;
+      }
+    } else if (data.stats && data.mode === null) {
+      if (win32) {
+        data.mode = data.stats.mode & 511;
+      } else {
+        data.mode = data.stats.mode & 4095;
+      }
+      // stat isn't reliable on windows; force 0755 for dir
+      if (win32 && isDir) {
+        data.mode = 493;
+      }
+    } else if (data.mode === null) {
+      data.mode = isDir ? 493 : 420;
+    }
+    if (data.stats && data.date === null) {
+      data.date = data.stats.mtime;
+    } else {
+      data.date = dateify$1(data.date);
+    }
+    return data;
+  }
+  /**
+   * Error listener that re-emits error on to our internal stream.
+   *
+   * @private
+   * @param  {Error} err
+   * @return void
+   */
+  _onModuleError(err) {
+    /**
+     * @event Archiver#error
+     * @type {ErrorData}
+     */
+    this.emit("error", err);
+  }
+  /**
+   * Checks the various state variables after queue has drained to determine if
+   * we need to `finalize`.
+   *
+   * @private
+   * @return void
+   */
+  _onQueueDrain() {
+    if (
+      this._state.finalizing ||
+      this._state.finalized ||
+      this._state.aborted
+    ) {
+      return;
+    }
+    if (
+      this._state.finalize &&
+      this._pending === 0 &&
+      this._queue.idle() &&
+      this._statQueue.idle()
+    ) {
+      this._finalize();
+    }
+  }
+  /**
+   * Appends each queue task to the module.
+   *
+   * @private
+   * @param  {Object} task
+   * @param  {Function} callback
+   * @return void
+   */
+  _onQueueTask(task, callback) {
+    const fullCallback = () => {
+      if (task.data.callback) {
+        task.data.callback();
+      }
+      callback();
+    };
+    if (
+      this._state.finalizing ||
+      this._state.finalized ||
+      this._state.aborted
+    ) {
+      fullCallback();
+      return;
+    }
+    this._task = task;
+    this._moduleAppend(task.source, task.data, fullCallback);
+  }
+  /**
+   * Performs a file stat and reinjects the task back into the queue.
+   *
+   * @private
+   * @param  {Object} task
+   * @param  {Function} callback
+   * @return void
+   */
+  _onStatQueueTask(task, callback) {
+    if (
+      this._state.finalizing ||
+      this._state.finalized ||
+      this._state.aborted
+    ) {
+      callback();
+      return;
+    }
+    lstat$1(
+      task.filepath,
+      function (err, stats) {
+        if (this._state.aborted) {
+          setImmediate(callback);
+          return;
+        }
+        if (err) {
+          this._entriesCount--;
+          /**
+           * @event Archiver#warning
+           * @type {ErrorData}
+           */
+          this.emit("warning", err);
+          setImmediate(callback);
+          return;
+        }
+        task = this._updateQueueTaskWithStats(task, stats);
+        if (task) {
+          if (stats.size) {
+            this._fsEntriesTotalBytes += stats.size;
+          }
+          this._queue.push(task);
+        }
+        setImmediate(callback);
+      }.bind(this),
+    );
+  }
+  /**
+   * Unpipes the module and ends our internal stream.
+   *
+   * @private
+   * @return void
+   */
+  _shutdown() {
+    this._moduleUnpipe();
+    this.end();
+  }
+  /**
+   * Tracks the bytes emitted by our internal stream.
+   *
+   * @private
+   * @param  {Buffer} chunk
+   * @param  {String} encoding
+   * @param  {Function} callback
+   * @return void
+   */
+  _transform(chunk, encoding, callback) {
+    if (chunk) {
+      this._pointer += chunk.length;
+    }
+    callback(null, chunk);
+  }
+  /**
+   * Updates and normalizes a queue task using stats data.
+   *
+   * @private
+   * @param  {Object} task
+   * @param  {Stats} stats
+   * @return {Object}
+   */
+  _updateQueueTaskWithStats(task, stats) {
+    if (stats.isFile()) {
+      task.data.type = "file";
+      task.data.sourceType = "stream";
+      task.source = new lazystreamExports.Readable(function () {
+        return createReadStream(task.filepath);
+      });
+    } else if (stats.isDirectory() && this._supportsDirectory) {
+      task.data.name = trailingSlashIt(task.data.name);
+      task.data.type = "directory";
+      task.data.sourcePath = trailingSlashIt(task.filepath);
+      task.data.sourceType = "buffer";
+      task.source = Buffer.concat([]);
+    } else if (stats.isSymbolicLink() && this._supportsSymlink) {
+      const linkPath = readlinkSync(task.filepath);
+      const dirName = dirname(task.filepath);
+      task.data.type = "symlink";
+      task.data.linkname = relative(
+        dirName,
+        resolve(dirName, linkPath),
+      );
+      task.data.sourceType = "buffer";
+      task.source = Buffer.concat([]);
+    } else {
+      if (stats.isDirectory()) {
+        this.emit(
+          "warning",
+          new ArchiverError("DIRECTORYNOTSUPPORTED", task.data),
+        );
+      } else if (stats.isSymbolicLink()) {
+        this.emit(
+          "warning",
+          new ArchiverError("SYMLINKNOTSUPPORTED", task.data),
+        );
+      } else {
+        this.emit("warning", new ArchiverError("ENTRYNOTSUPPORTED", task.data));
+      }
+      return null;
+    }
+    task.data = this._normalizeEntryData(task.data, stats);
+    return task;
+  }
+  /**
+   * Aborts the archiving process, taking a best-effort approach, by:
+   *
+   * - removing any pending queue tasks
+   * - allowing any active queue workers to finish
+   * - detaching internal module pipes
+   * - ending both sides of the Transform stream
+   *
+   * It will NOT drain any remaining sources.
+   *
+   * @return {this}
+   */
+  abort() {
+    if (this._state.aborted || this._state.finalized) {
+      return this;
+    }
+    this._abort();
+    return this;
+  }
+  /**
+   * Appends an input source (text string, buffer, or stream) to the instance.
+   *
+   * When the instance has received, processed, and emitted the input, the `entry`
+   * event is fired.
+   *
+   * @fires  Archiver#entry
+   * @param  {(Buffer|Stream|String)} source The input source.
+   * @param  {EntryData} data See also {@link ZipEntryData} and {@link TarEntryData}.
+   * @return {this}
+   */
+  append(source, data) {
+    if (this._state.finalize || this._state.aborted) {
+      this.emit("error", new ArchiverError("QUEUECLOSED"));
+      return this;
+    }
+    data = this._normalizeEntryData(data);
+    if (typeof data.name !== "string" || data.name.length === 0) {
+      this.emit("error", new ArchiverError("ENTRYNAMEREQUIRED"));
+      return this;
+    }
+    if (data.type === "directory" && !this._supportsDirectory) {
+      this.emit(
+        "error",
+        new ArchiverError("DIRECTORYNOTSUPPORTED", { name: data.name }),
+      );
+      return this;
+    }
+    source = normalizeInputSource$1(source);
+    if (Buffer.isBuffer(source)) {
+      data.sourceType = "buffer";
+    } else if (isStream(source)) {
+      data.sourceType = "stream";
+    } else {
+      this.emit(
+        "error",
+        new ArchiverError("INPUTSTEAMBUFFERREQUIRED", { name: data.name }),
+      );
+      return this;
+    }
+    this._entriesCount++;
+    this._queue.push({
+      data: data,
+      source: source,
+    });
+    return this;
+  }
+  /**
+   * Appends a directory and its files, recursively, given its dirpath.
+   *
+   * @param  {String} dirpath The source directory path.
+   * @param  {String} destpath The destination path within the archive.
+   * @param  {(EntryData|Function)} data See also [ZipEntryData]{@link ZipEntryData} and
+   * [TarEntryData]{@link TarEntryData}.
+   * @return {this}
+   */
+  directory(dirpath, destpath, data) {
+    if (this._state.finalize || this._state.aborted) {
+      this.emit("error", new ArchiverError("QUEUECLOSED"));
+      return this;
+    }
+    if (typeof dirpath !== "string" || dirpath.length === 0) {
+      this.emit("error", new ArchiverError("DIRECTORYDIRPATHREQUIRED"));
+      return this;
+    }
+    this._pending++;
+    if (destpath === false) {
+      destpath = "";
+    } else if (typeof destpath !== "string") {
+      destpath = dirpath;
+    }
+    var dataFunction = false;
+    if (typeof data === "function") {
+      dataFunction = data;
+      data = {};
+    } else if (typeof data !== "object") {
+      data = {};
+    }
+    var globOptions = {
+      stat: true,
+      dot: true,
+    };
+    function onGlobEnd() {
+      this._pending--;
+      this._maybeFinalize();
+    }
+    function onGlobError(err) {
+      this.emit("error", err);
+    }
+    function onGlobMatch(match) {
+      globber.pause();
+      let ignoreMatch = false;
+      let entryData = Object.assign({}, data);
+      entryData.name = match.relative;
+      entryData.prefix = destpath;
+      entryData.stats = match.stat;
+      entryData.callback = globber.resume.bind(globber);
+      try {
+        if (dataFunction) {
+          entryData = dataFunction(entryData);
+          if (entryData === false) {
+            ignoreMatch = true;
+          } else if (typeof entryData !== "object") {
+            throw new ArchiverError("DIRECTORYFUNCTIONINVALIDDATA", {
+              dirpath: dirpath,
+            });
+          }
+        }
+      } catch (e) {
+        this.emit("error", e);
+        return;
+      }
+      if (ignoreMatch) {
+        globber.resume();
+        return;
+      }
+      this._append(match.absolute, entryData);
+    }
+    const globber = src_default(dirpath, globOptions);
+    globber.on("error", onGlobError.bind(this));
+    globber.on("match", onGlobMatch.bind(this));
+    globber.on("end", onGlobEnd.bind(this));
+    return this;
+  }
+  /**
+   * Appends a file given its filepath using a
+   * [lazystream]{@link https://github.com/jpommerening/node-lazystream} wrapper to
+   * prevent issues with open file limits.
+   *
+   * When the instance has received, processed, and emitted the file, the `entry`
+   * event is fired.
+   *
+   * @param  {String} filepath The source filepath.
+   * @param  {EntryData} data See also [ZipEntryData]{@link ZipEntryData} and
+   * [TarEntryData]{@link TarEntryData}.
+   * @return {this}
+   */
+  file(filepath, data) {
+    if (this._state.finalize || this._state.aborted) {
+      this.emit("error", new ArchiverError("QUEUECLOSED"));
+      return this;
+    }
+    if (typeof filepath !== "string" || filepath.length === 0) {
+      this.emit("error", new ArchiverError("FILEFILEPATHREQUIRED"));
+      return this;
+    }
+    this._append(filepath, data);
+    return this;
+  }
+  /**
+   * Appends multiple files that match a glob pattern.
+   *
+   * @param  {String} pattern The [glob pattern]{@link https://github.com/isaacs/minimatch} to match.
+   * @param  {Object} options See [node-readdir-glob]{@link https://github.com/yqnn/node-readdir-glob#options}.
+   * @param  {EntryData} data See also [ZipEntryData]{@link ZipEntryData} and
+   * [TarEntryData]{@link TarEntryData}.
+   * @return {this}
+   */
+  glob(pattern, options, data) {
+    this._pending++;
+    options = {
+      stat: true,
+      pattern: pattern,
+      ...options,
+    };
+    function onGlobEnd() {
+      this._pending--;
+      this._maybeFinalize();
+    }
+    function onGlobError(err) {
+      this.emit("error", err);
+    }
+    function onGlobMatch(match) {
+      globber.pause();
+      const entryData = Object.assign({}, data);
+      entryData.callback = globber.resume.bind(globber);
+      entryData.stats = match.stat;
+      entryData.name = match.relative;
+      this._append(match.absolute, entryData);
+    }
+    const globber = new ReaddirGlob(options.cwd || ".", options);
+    globber.on("error", onGlobError.bind(this));
+    globber.on("match", onGlobMatch.bind(this));
+    globber.on("end", onGlobEnd.bind(this));
+    return this;
+  }
+  /**
+   * Finalizes the instance and prevents further appending to the archive
+   * structure (queue will continue til drained).
+   *
+   * The `end`, `close` or `finish` events on the destination stream may fire
+   * right after calling this method so you should set listeners beforehand to
+   * properly detect stream completion.
+   *
+   * @return {Promise}
+   */
+  finalize() {
+    if (this._state.aborted) {
+      var abortedError = new ArchiverError("ABORTED");
+      this.emit("error", abortedError);
+      return Promise.reject(abortedError);
+    }
+    if (this._state.finalize) {
+      var finalizingError = new ArchiverError("FINALIZING");
+      this.emit("error", finalizingError);
+      return Promise.reject(finalizingError);
+    }
+    this._state.finalize = true;
+    if (this._pending === 0 && this._queue.idle() && this._statQueue.idle()) {
+      this._finalize();
+    }
+    var self = this;
+    return new Promise(function (resolve, reject) {
+      var errored;
+      self._module.on("end", function () {
+        if (!errored) {
+          resolve();
+        }
+      });
+      self._module.on("error", function (err) {
+        errored = true;
+        reject(err);
+      });
+    });
+  }
+  /**
+   * Appends a symlink to the instance.
+   *
+   * This does NOT interact with filesystem and is used for programmatically creating symlinks.
+   *
+   * @param  {String} filepath The symlink path (within archive).
+   * @param  {String} target The target path (within archive).
+   * @param  {Number} mode Sets the entry permissions.
+   * @return {this}
+   */
+  symlink(filepath, target, mode) {
+    if (this._state.finalize || this._state.aborted) {
+      this.emit("error", new ArchiverError("QUEUECLOSED"));
+      return this;
+    }
+    if (typeof filepath !== "string" || filepath.length === 0) {
+      this.emit("error", new ArchiverError("SYMLINKFILEPATHREQUIRED"));
+      return this;
+    }
+    if (typeof target !== "string" || target.length === 0) {
+      this.emit(
+        "error",
+        new ArchiverError("SYMLINKTARGETREQUIRED", { filepath: filepath }),
+      );
+      return this;
+    }
+    if (!this._supportsSymlink) {
+      this.emit(
+        "error",
+        new ArchiverError("SYMLINKNOTSUPPORTED", { filepath: filepath }),
+      );
+      return this;
+    }
+    var data = {};
+    data.type = "symlink";
+    data.name = filepath.replace(/\\/g, "/");
+    data.linkname = target.replace(/\\/g, "/");
+    data.sourceType = "buffer";
+    if (typeof mode === "number") {
+      data.mode = mode;
+    }
+    this._entriesCount++;
+    this._queue.push({
+      data: data,
+      source: Buffer.concat([]),
+    });
+    return this;
+  }
+  /**
+   * Returns the current length (in bytes) that has been emitted.
+   *
+   * @return {Number}
+   */
+  pointer() {
+    return this._pointer;
+  }
+}
+
+/**
+ * @typedef {Object} CoreOptions
+ * @global
+ * @property {Number} [statConcurrency=4] Sets the number of workers used to
+ * process the internal fs stat queue.
+ */
+
+/**
+ * @typedef {Object} TransformOptions
+ * @property {Boolean} [allowHalfOpen=true] If set to false, then the stream
+ * will automatically end the readable side when the writable side ends and vice
+ * versa.
+ * @property {Boolean} [readableObjectMode=false] Sets objectMode for readable
+ * side of the stream. Has no effect if objectMode is true.
+ * @property {Boolean} [writableObjectMode=false] Sets objectMode for writable
+ * side of the stream. Has no effect if objectMode is true.
+ * @property {Boolean} [decodeStrings=true] Whether or not to decode strings
+ * into Buffers before passing them to _write(). `Writable`
+ * @property {String} [encoding=NULL] If specified, then buffers will be decoded
+ * to strings using the specified encoding. `Readable`
+ * @property {Number} [highWaterMark=16kb] The maximum number of bytes to store
+ * in the internal buffer before ceasing to read from the underlying resource.
+ * `Readable` `Writable`
+ * @property {Boolean} [objectMode=false] Whether this stream should behave as a
+ * stream of objects. Meaning that stream.read(n) returns a single value instead
+ * of a Buffer of size n. `Readable` `Writable`
+ */
+
+/**
+ * @typedef {Object} EntryData
+ * @property {String} name Sets the entry name including internal path.
+ * @property {(String|Date)} [date=NOW()] Sets the entry date.
+ * @property {Number} [mode=D:0755/F:0644] Sets the entry permissions.
+ * @property {String} [prefix] Sets a path prefix for the entry name. Useful
+ * when working with methods like `directory` or `glob`.
+ * @property {fs.Stats} [stats] Sets the fs stat data for this entry allowing
+ * for reduction of fs stat calls when stat data is already known.
+ */
+
+/**
+ * @typedef {Object} ErrorData
+ * @property {String} message The message of the error.
+ * @property {String} code The error code assigned to this error.
+ * @property {String} data Additional data provided for reporting or debugging (where available).
+ */
+
+/**
+ * @typedef {Object} ProgressData
+ * @property {Object} entries
+ * @property {Number} entries.total Number of entries that have been appended.
+ * @property {Number} entries.processed Number of entries that have been processed.
+ * @property {Object} fs
+ * @property {Number} fs.totalBytes Number of bytes that have been appended. Calculated asynchronously and might not be accurate: it growth while entries are added. (based on fs.Stats)
+ * @property {Number} fs.processedBytes Number of bytes that have been processed. (based on fs.Stats)
+ */
+
+class ArchiveEntry {
+  getName() {}
+  getSize() {}
+  getLastModifiedDate() {}
+  isDirectory() {}
+}
+
+function dateToDos(d, forceLocalTime) {
+  forceLocalTime = forceLocalTime || false;
+  var year = forceLocalTime ? d.getFullYear() : d.getUTCFullYear();
+  if (year < 1980) {
+    return 2162688; // 1980-1-1 00:00:00
+  } else if (year >= 2044) {
+    return 2141175677; // 2043-12-31 23:59:58
+  }
+  var val = {
+    year: year,
+    month: forceLocalTime ? d.getMonth() : d.getUTCMonth(),
+    date: forceLocalTime ? d.getDate() : d.getUTCDate(),
+    hours: forceLocalTime ? d.getHours() : d.getUTCHours(),
+    minutes: forceLocalTime ? d.getMinutes() : d.getUTCMinutes(),
+    seconds: forceLocalTime ? d.getSeconds() : d.getUTCSeconds(),
+  };
+  return (
+    ((val.year - 1980) << 25) |
+    ((val.month + 1) << 21) |
+    (val.date << 16) |
+    (val.hours << 11) |
+    (val.minutes << 5) |
+    (val.seconds / 2)
+  );
+}
+function dosToDate(dos) {
+  return new Date(
+    ((dos >> 25) & 0x7f) + 1980,
+    ((dos >> 21) & 0x0f) - 1,
+    (dos >> 16) & 0x1f,
+    (dos >> 11) & 0x1f,
+    (dos >> 5) & 0x3f,
+    (dos & 0x1f) << 1,
+  );
+}
+function getEightBytes(v) {
+  var buf = Buffer.alloc(8);
+  buf.writeUInt32LE(v % 0x0100000000, 0);
+  buf.writeUInt32LE((v / 0x0100000000) | 0, 4);
+  return buf;
+}
+function getShortBytes(v) {
+  var buf = Buffer.alloc(2);
+  buf.writeUInt16LE((v & 0xffff) >>> 0, 0);
+  return buf;
+}
+function getShortBytesValue(buf, offset) {
+  return buf.readUInt16LE(offset);
+}
+function getLongBytes(v) {
+  var buf = Buffer.alloc(4);
+  buf.writeUInt32LE((v & 0xffffffff) >>> 0, 0);
+  return buf;
+}
+
+var DATA_DESCRIPTOR_FLAG = 1 << 3;
+var ENCRYPTION_FLAG = 1 << 0;
+var NUMBER_OF_SHANNON_FANO_TREES_FLAG = 1 << 2;
+var SLIDING_DICTIONARY_SIZE_FLAG = 1 << 1;
+var STRONG_ENCRYPTION_FLAG = 1 << 6;
+var UFT8_NAMES_FLAG = 1 << 11;
+
+class GeneralPurposeBit {
+  constructor() {
+    this.descriptor = false;
+    this.encryption = false;
+    this.utf8 = false;
+    this.numberOfShannonFanoTrees = 0;
+    this.strongEncryption = false;
+    this.slidingDictionarySize = 0;
+    return this;
+  }
+  encode() {
+    return getShortBytes(
+      (this.descriptor ? DATA_DESCRIPTOR_FLAG : 0) |
+        (this.utf8 ? UFT8_NAMES_FLAG : 0) |
+        (this.encryption ? ENCRYPTION_FLAG : 0) |
+        (this.strongEncryption ? STRONG_ENCRYPTION_FLAG : 0),
+    );
+  }
+  static parse(buf, offset) {
+    var flag = getShortBytesValue(buf, offset);
+    var gbp = new GeneralPurposeBit();
+    gbp.useDataDescriptor((flag & DATA_DESCRIPTOR_FLAG) !== 0);
+    gbp.useUTF8ForNames((flag & UFT8_NAMES_FLAG) !== 0);
+    gbp.useStrongEncryption((flag & STRONG_ENCRYPTION_FLAG) !== 0);
+    gbp.useEncryption((flag & ENCRYPTION_FLAG) !== 0);
+    gbp.setSlidingDictionarySize(
+      (flag & SLIDING_DICTIONARY_SIZE_FLAG) !== 0 ? 8192 : 4096,
+    );
+    gbp.setNumberOfShannonFanoTrees(
+      (flag & NUMBER_OF_SHANNON_FANO_TREES_FLAG) !== 0 ? 3 : 2,
+    );
+    return gbp;
+  }
+  setNumberOfShannonFanoTrees(n) {
+    this.numberOfShannonFanoTrees = n;
+  }
+  getNumberOfShannonFanoTrees() {
+    return this.numberOfShannonFanoTrees;
+  }
+  setSlidingDictionarySize(n) {
+    this.slidingDictionarySize = n;
+  }
+  getSlidingDictionarySize() {
+    return this.slidingDictionarySize;
+  }
+  useDataDescriptor(b) {
+    this.descriptor = b;
+  }
+  usesDataDescriptor() {
+    return this.descriptor;
+  }
+  useEncryption(b) {
+    this.encryption = b;
+  }
+  usesEncryption() {
+    return this.encryption;
+  }
+  useStrongEncryption(b) {
+    this.strongEncryption = b;
+  }
+  usesStrongEncryption() {
+    return this.strongEncryption;
+  }
+  useUTF8ForNames(b) {
+    this.utf8 = b;
+  }
+  usesUTF8ForNames() {
+    return this.utf8;
+  }
+}
+
+const FILE_TYPE_FLAG = 61440;
+const LINK_FLAG = 40960;
+
+var UnixStat = {
+  FILE_TYPE_FLAG,
+  LINK_FLAG};
+
+const EMPTY = Buffer.alloc(0);
+const SHORT_MASK = 0xffff;
+const SHORT_SHIFT = 16;
+const SHORT_ZERO = Buffer.from(Array(2));
+const LONG_ZERO = Buffer.from(Array(4));
+const MIN_VERSION_INITIAL = 10;
+const MIN_VERSION_DATA_DESCRIPTOR = 20;
+const MIN_VERSION_ZIP64 = 45;
+const VERSION_MADEBY = 45;
+const METHOD_STORED = 0;
+const METHOD_DEFLATED = 8;
+const PLATFORM_UNIX = 3;
+const PLATFORM_FAT = 0;
+const SIG_LFH = 0x04034b50;
+const SIG_DD = 0x08074b50;
+const SIG_CFH = 0x02014b50;
+const SIG_EOCD = 0x06054b50;
+const SIG_ZIP64_EOCD = 0x06064b50;
+const SIG_ZIP64_EOCD_LOC = 0x07064b50;
+const ZIP64_MAGIC_SHORT = 0xffff;
+const ZIP64_MAGIC = 0xffffffff;
+const ZIP64_EXTRA_ID = 0x0001;
+const ZLIB_BEST_SPEED = 1;
+const MODE_MASK = 0xfff;
+const S_IFDIR = 16384;
+const S_IFREG = 32768;
+const S_DOS_A = 32;
+const S_DOS_D = 16;
+
+class ZipArchiveEntry extends ArchiveEntry {
+  constructor(name) {
+    super();
+    this.platform = PLATFORM_FAT;
+    this.method = -1;
+    this.name = null;
+    this.size = 0;
+    this.csize = 0;
+    this.gpb = new GeneralPurposeBit();
+    this.crc = 0;
+    this.time = -1;
+    this.minver = MIN_VERSION_INITIAL;
+    this.mode = -1;
+    this.extra = null;
+    this.exattr = 0;
+    this.inattr = 0;
+    this.comment = null;
+    if (name) {
+      this.setName(name);
+    }
+  }
+
+  /**
+   * Returns the extra fields related to the entry.
+   *
+   * @returns {Buffer}
+   */
+  getCentralDirectoryExtra() {
+    return this.getExtra();
+  }
+
+  /**
+   * Returns the comment set for the entry.
+   *
+   * @returns {string}
+   */
+  getComment() {
+    return this.comment !== null ? this.comment : "";
+  }
+
+  /**
+   * Returns the compressed size of the entry.
+   *
+   * @returns {number}
+   */
+  getCompressedSize() {
+    return this.csize;
+  }
+
+  /**
+   * Returns the CRC32 digest for the entry.
+   *
+   * @returns {number}
+   */
+  getCrc() {
+    return this.crc;
+  }
+
+  /**
+   * Returns the external file attributes for the entry.
+   *
+   * @returns {number}
+   */
+  getExternalAttributes = function () {
+    return this.exattr;
+  };
+
+  /**
+   * Returns the extra fields related to the entry.
+   *
+   * @returns {Buffer}
+   */
+  getExtra() {
+    return this.extra !== null ? this.extra : EMPTY;
+  }
+
+  /**
+   * Returns the general purpose bits related to the entry.
+   *
+   * @returns {GeneralPurposeBit}
+   */
+  getGeneralPurposeBit() {
+    return this.gpb;
+  }
+
+  /**
+   * Returns the internal file attributes for the entry.
+   *
+   * @returns {number}
+   */
+  getInternalAttributes() {
+    return this.inattr;
+  }
+
+  /**
+   * Returns the last modified date of the entry.
+   *
+   * @returns {number}
+   */
+  getLastModifiedDate() {
+    return this.getTime();
+  }
+
+  /**
+   * Returns the extra fields related to the entry.
+   *
+   * @returns {Buffer}
+   */
+  getLocalFileDataExtra() {
+    return this.getExtra();
+  }
+
+  /**
+   * Returns the compression method used on the entry.
+   *
+   * @returns {number}
+   */
+  getMethod() {
+    return this.method;
+  }
+
+  /**
+   * Returns the filename of the entry.
+   *
+   * @returns {string}
+   */
+  getName() {
+    return this.name;
+  }
+
+  /**
+   * Returns the platform on which the entry was made.
+   *
+   * @returns {number}
+   */
+  getPlatform() {
+    return this.platform;
+  }
+  /**
+   * Returns the size of the entry.
+   *
+   * @returns {number}
+   */
+  getSize() {
+    return this.size;
+  }
+  /**
+   * Returns a date object representing the last modified date of the entry.
+   *
+   * @returns {number|Date}
+   */
+  getTime() {
+    return this.time !== -1 ? dosToDate(this.time) : -1;
+  }
+  /**
+   * Returns the DOS timestamp for the entry.
+   *
+   * @returns {number}
+   */
+  getTimeDos() {
+    return this.time !== -1 ? this.time : 0;
+  }
+  /**
+   * Returns the UNIX file permissions for the entry.
+   *
+   * @returns {number}
+   */
+  getUnixMode() {
+    return this.platform !== PLATFORM_UNIX
+      ? 0
+      : (this.getExternalAttributes() >> SHORT_SHIFT) & SHORT_MASK;
+  }
+  /**
+   * Returns the version of ZIP needed to extract the entry.
+   *
+   * @returns {number}
+   */
+  getVersionNeededToExtract() {
+    return this.minver;
+  }
+  /**
+   * Sets the comment of the entry.
+   *
+   * @param comment
+   */
+  setComment(comment) {
+    if (Buffer.byteLength(comment) !== comment.length) {
+      this.getGeneralPurposeBit().useUTF8ForNames(true);
+    }
+    this.comment = comment;
+  }
+  /**
+   * Sets the compressed size of the entry.
+   *
+   * @param size
+   */
+  setCompressedSize(size) {
+    if (size < 0) {
+      throw new Error("invalid entry compressed size");
+    }
+    this.csize = size;
+  }
+  /**
+   * Sets the checksum of the entry.
+   *
+   * @param crc
+   */
+  setCrc(crc) {
+    if (crc < 0) {
+      throw new Error("invalid entry crc32");
+    }
+    this.crc = crc;
+  }
+  /**
+   * Sets the external file attributes of the entry.
+   *
+   * @param attr
+   */
+  setExternalAttributes(attr) {
+    this.exattr = attr >>> 0;
+  }
+  /**
+   * Sets the extra fields related to the entry.
+   *
+   * @param extra
+   */
+  setExtra(extra) {
+    this.extra = extra;
+  }
+  /**
+   * Sets the general purpose bits related to the entry.
+   *
+   * @param gpb
+   */
+  setGeneralPurposeBit(gpb) {
+    if (!(gpb instanceof GeneralPurposeBit)) {
+      throw new Error("invalid entry GeneralPurposeBit");
+    }
+    this.gpb = gpb;
+  }
+  /**
+   * Sets the internal file attributes of the entry.
+   *
+   * @param attr
+   */
+  setInternalAttributes(attr) {
+    this.inattr = attr;
+  }
+  /**
+   * Sets the compression method of the entry.
+   *
+   * @param method
+   */
+  setMethod(method) {
+    if (method < 0) {
+      throw new Error("invalid entry compression method");
+    }
+    this.method = method;
+  }
+  /**
+   * Sets the name of the entry.
+   *
+   * @param name
+   * @param prependSlash
+   */
+  setName(name, prependSlash = false) {
+    name = normalizePath(name, false)
+      .replace(/^\w+:/, "")
+      .replace(/^(\.\.\/|\/)+/, "");
+    if (prependSlash) {
+      name = `/${name}`;
+    }
+    if (Buffer.byteLength(name) !== name.length) {
+      this.getGeneralPurposeBit().useUTF8ForNames(true);
+    }
+    this.name = name;
+  }
+  /**
+   * Sets the platform on which the entry was made.
+   *
+   * @param platform
+   */
+  setPlatform(platform) {
+    this.platform = platform;
+  }
+  /**
+   * Sets the size of the entry.
+   *
+   * @param size
+   */
+  setSize(size) {
+    if (size < 0) {
+      throw new Error("invalid entry size");
+    }
+    this.size = size;
+  }
+  /**
+   * Sets the time of the entry.
+   *
+   * @param time
+   * @param forceLocalTime
+   */
+  setTime(time, forceLocalTime) {
+    if (!(time instanceof Date)) {
+      throw new Error("invalid entry time");
+    }
+    this.time = dateToDos(time, forceLocalTime);
+  }
+  /**
+   * Sets the UNIX file permissions for the entry.
+   *
+   * @param mode
+   */
+  setUnixMode(mode) {
+    mode |= this.isDirectory() ? S_IFDIR : S_IFREG;
+    var extattr = 0;
+    extattr |= (mode << SHORT_SHIFT) | (this.isDirectory() ? S_DOS_D : S_DOS_A);
+    this.setExternalAttributes(extattr);
+    this.mode = mode & MODE_MASK;
+    this.platform = PLATFORM_UNIX;
+  }
+  /**
+   * Sets the version of ZIP needed to extract this entry.
+   *
+   * @param minver
+   */
+  setVersionNeededToExtract(minver) {
+    this.minver = minver;
+  }
+  /**
+   * Returns true if this entry represents a directory.
+   *
+   * @returns {boolean}
+   */
+  isDirectory() {
+    return this.getName().slice(-1) === "/";
+  }
+  /**
+   * Returns true if this entry represents a unix symlink,
+   * in which case the entry's content contains the target path
+   * for the symlink.
+   *
+   * @returns {boolean}
+   */
+  isUnixSymlink() {
+    return (
+      (this.getUnixMode() & UnixStat.FILE_TYPE_FLAG) === UnixStat.LINK_FLAG
+    );
+  }
+
+  /**
+   * Returns true if this entry is using the ZIP64 extension of ZIP.
+   *
+   * @returns {boolean}
+   */
+  isZip64() {
+    return this.csize > ZIP64_MAGIC || this.size > ZIP64_MAGIC;
+  }
+}
+
+function normalizeInputSource(source) {
+  if (source === null) {
+    return Buffer.alloc(0);
+  } else if (typeof source === "string") {
+    return Buffer.from(source);
+  } else if (isStream(source) && !source._readableState) {
+    var normalized = new oursExports.PassThrough();
+    source.pipe(normalized);
+    return normalized;
+  }
+  return source;
+}
+
+class ArchiveOutputStream extends oursExports.Transform {
+  constructor(options) {
+    super(options);
+
+    this.offset = 0;
+    this._archive = {
+      finish: false,
+      finished: false,
+      processing: false,
+    };
+  }
+
+  _appendBuffer(zae, source, callback) {
+    // scaffold only
+  }
+
+  _appendStream(zae, source, callback) {
+    // scaffold only
+  }
+
+  _emitErrorCallback = function (err) {
+    if (err) {
+      this.emit("error", err);
+    }
+  };
+
+  _finish(ae) {
+    // scaffold only
+  }
+
+  _normalizeEntry(ae) {
+    // scaffold only
+  }
+
+  _transform(chunk, encoding, callback) {
+    callback(null, chunk);
+  }
+
+  entry(ae, source, callback) {
+    source = source || null;
+    if (typeof callback !== "function") {
+      callback = this._emitErrorCallback.bind(this);
+    }
+    if (!(ae instanceof ArchiveEntry)) {
+      callback(new Error("not a valid instance of ArchiveEntry"));
+      return;
+    }
+    if (this._archive.finish || this._archive.finished) {
+      callback(new Error("unacceptable entry after finish"));
+      return;
+    }
+    if (this._archive.processing) {
+      callback(new Error("already processing an entry"));
+      return;
+    }
+    this._archive.processing = true;
+    this._normalizeEntry(ae);
+    this._entry = ae;
+    source = normalizeInputSource(source);
+    if (Buffer.isBuffer(source)) {
+      this._appendBuffer(ae, source, callback);
+    } else if (isStream(source)) {
+      this._appendStream(ae, source, callback);
+    } else {
+      this._archive.processing = false;
+      callback(
+        new Error("input source must be valid Stream or Buffer instance"),
+      );
+      return;
+    }
+    return this;
+  }
+
+  finish() {
+    if (this._archive.processing) {
+      this._archive.finish = true;
+      return;
+    }
+    this._finish();
+  }
+
+  getBytesWritten() {
+    return this.offset;
+  }
+
+  write(chunk, cb) {
+    if (chunk) {
+      this.offset += chunk.length;
+    }
+    return super.write(chunk, cb);
+  }
+}
+
+var crc32Exports = requireCrc32();
+var crc32 = /*@__PURE__*/getDefaultExportFromCjs(crc32Exports);
+
+class CRC32Stream extends oursExports.Transform {
+  constructor(options) {
+    super(options);
+    this.checksum = Buffer.allocUnsafe(4);
+    this.checksum.writeInt32BE(0, 0);
+    this.rawSize = 0;
+  }
+  _transform(chunk, encoding, callback) {
+    if (chunk) {
+      this.checksum = crc32.buf(chunk, this.checksum) >>> 0;
+      this.rawSize += chunk.length;
+    }
+    callback(null, chunk);
+  }
+  digest(encoding) {
+    const checksum = Buffer.allocUnsafe(4);
+    checksum.writeUInt32BE(this.checksum >>> 0, 0);
+    return encoding ? checksum.toString(encoding) : checksum;
+  }
+  hex() {
+    return this.digest("hex").toUpperCase();
+  }
+  size() {
+    return this.rawSize;
+  }
+}
+
+class DeflateCRC32Stream extends DeflateRaw {
+  constructor(options) {
+    super(options);
+    this.checksum = Buffer.allocUnsafe(4);
+    this.checksum.writeInt32BE(0, 0);
+    this.rawSize = 0;
+    this.compressedSize = 0;
+  }
+  push(chunk, encoding) {
+    if (chunk) {
+      this.compressedSize += chunk.length;
+    }
+    return super.push(chunk, encoding);
+  }
+  _transform(chunk, encoding, callback) {
+    if (chunk) {
+      this.checksum = crc32.buf(chunk, this.checksum) >>> 0;
+      this.rawSize += chunk.length;
+    }
+    super._transform(chunk, encoding, callback);
+  }
+  digest(encoding) {
+    const checksum = Buffer.allocUnsafe(4);
+    checksum.writeUInt32BE(this.checksum >>> 0, 0);
+    return encoding ? checksum.toString(encoding) : checksum;
+  }
+  hex() {
+    return this.digest("hex").toUpperCase();
+  }
+  size(compressed = false) {
+    if (compressed) {
+      return this.compressedSize;
+    } else {
+      return this.rawSize;
+    }
+  }
+}
+
+function _defaults(o) {
+  if (typeof o !== "object") {
+    o = {};
+  }
+  if (typeof o.zlib !== "object") {
+    o.zlib = {};
+  }
+  if (typeof o.zlib.level !== "number") {
+    o.zlib.level = ZLIB_BEST_SPEED;
+  }
+  o.forceZip64 = !!o.forceZip64;
+  o.forceLocalTime = !!o.forceLocalTime;
+  return o;
+}
+
+class ZipArchiveOutputStream extends ArchiveOutputStream {
+  constructor(options) {
+    const _options = _defaults(options);
+    super(_options);
+    this.options = _options;
+    this._entry = null;
+    this._entries = [];
+    this._archive = {
+      centralLength: 0,
+      centralOffset: 0,
+      comment: "",
+      finish: false,
+      finished: false,
+      processing: false,
+      forceZip64: _options.forceZip64,
+      forceLocalTime: _options.forceLocalTime,
+    };
+  }
+
+  _afterAppend(ae) {
+    this._entries.push(ae);
+    if (ae.getGeneralPurposeBit().usesDataDescriptor()) {
+      this._writeDataDescriptor(ae);
+    }
+    this._archive.processing = false;
+    this._entry = null;
+    if (this._archive.finish && !this._archive.finished) {
+      this._finish();
+    }
+  }
+
+  _appendBuffer(ae, source, callback) {
+    if (source.length === 0) {
+      ae.setMethod(METHOD_STORED);
+    }
+    var method = ae.getMethod();
+    if (method === METHOD_STORED) {
+      ae.setSize(source.length);
+      ae.setCompressedSize(source.length);
+      ae.setCrc(crc32.buf(source) >>> 0);
+    }
+    this._writeLocalFileHeader(ae);
+    if (method === METHOD_STORED) {
+      this.write(source);
+      this._afterAppend(ae);
+      callback(null, ae);
+      return;
+    } else if (method === METHOD_DEFLATED) {
+      this._smartStream(ae, callback).end(source);
+      return;
+    } else {
+      callback(new Error("compression method " + method + " not implemented"));
+      return;
+    }
+  }
+
+  _appendStream(ae, source, callback) {
+    ae.getGeneralPurposeBit().useDataDescriptor(true);
+    ae.setVersionNeededToExtract(MIN_VERSION_DATA_DESCRIPTOR);
+    this._writeLocalFileHeader(ae);
+    var smart = this._smartStream(ae, callback);
+    source.once("error", function (err) {
+      smart.emit("error", err);
+      smart.end();
+    });
+    source.pipe(smart);
+  }
+
+  _finish() {
+    this._archive.centralOffset = this.offset;
+    this._entries.forEach(
+      function (ae) {
+        this._writeCentralFileHeader(ae);
+      }.bind(this),
+    );
+    this._archive.centralLength = this.offset - this._archive.centralOffset;
+    if (this.isZip64()) {
+      this._writeCentralDirectoryZip64();
+    }
+    this._writeCentralDirectoryEnd();
+    this._archive.processing = false;
+    this._archive.finish = true;
+    this._archive.finished = true;
+    this.end();
+  }
+
+  _normalizeEntry(ae) {
+    if (ae.getMethod() === -1) {
+      ae.setMethod(METHOD_DEFLATED);
+    }
+    if (ae.getMethod() === METHOD_DEFLATED) {
+      ae.getGeneralPurposeBit().useDataDescriptor(true);
+      ae.setVersionNeededToExtract(MIN_VERSION_DATA_DESCRIPTOR);
+    }
+    if (ae.getTime() === -1) {
+      ae.setTime(new Date(), this._archive.forceLocalTime);
+    }
+    ae._offsets = {
+      file: 0,
+      data: 0,
+      contents: 0,
+    };
+  }
+
+  _smartStream(ae, callback) {
+    var deflate = ae.getMethod() === METHOD_DEFLATED;
+    var process = deflate
+      ? new DeflateCRC32Stream(this.options.zlib)
+      : new CRC32Stream();
+    var error = null;
+    function handleStuff() {
+      var digest = process.digest().readUInt32BE(0);
+      ae.setCrc(digest);
+      ae.setSize(process.size());
+      ae.setCompressedSize(process.size(true));
+      this._afterAppend(ae);
+      callback(error, ae);
+    }
+    process.once("end", handleStuff.bind(this));
+    process.once("error", function (err) {
+      error = err;
+    });
+    process.pipe(this, { end: false });
+    return process;
+  }
+
+  _writeCentralDirectoryEnd() {
+    var records = this._entries.length;
+    var size = this._archive.centralLength;
+    var offset = this._archive.centralOffset;
+    if (this.isZip64()) {
+      records = ZIP64_MAGIC_SHORT;
+      size = ZIP64_MAGIC;
+      offset = ZIP64_MAGIC;
+    }
+    // signature
+    this.write(getLongBytes(SIG_EOCD));
+    // disk numbers
+    this.write(SHORT_ZERO);
+    this.write(SHORT_ZERO);
+    // number of entries
+    this.write(getShortBytes(records));
+    this.write(getShortBytes(records));
+    // length and location of CD
+    this.write(getLongBytes(size));
+    this.write(getLongBytes(offset));
+    // archive comment
+    var comment = this.getComment();
+    var commentLength = Buffer.byteLength(comment);
+    this.write(getShortBytes(commentLength));
+    this.write(comment);
+  }
+
+  _writeCentralDirectoryZip64() {
+    // signature
+    this.write(getLongBytes(SIG_ZIP64_EOCD));
+    // size of the ZIP64 EOCD record
+    this.write(getEightBytes(44));
+    // version made by
+    this.write(getShortBytes(MIN_VERSION_ZIP64));
+    // version to extract
+    this.write(getShortBytes(MIN_VERSION_ZIP64));
+    // disk numbers
+    this.write(LONG_ZERO);
+    this.write(LONG_ZERO);
+    // number of entries
+    this.write(getEightBytes(this._entries.length));
+    this.write(getEightBytes(this._entries.length));
+    // length and location of CD
+    this.write(getEightBytes(this._archive.centralLength));
+    this.write(getEightBytes(this._archive.centralOffset));
+    // extensible data sector
+    // not implemented at this time
+    // end of central directory locator
+    this.write(getLongBytes(SIG_ZIP64_EOCD_LOC));
+    // disk number holding the ZIP64 EOCD record
+    this.write(LONG_ZERO);
+    // relative offset of the ZIP64 EOCD record
+    this.write(
+      getEightBytes(this._archive.centralOffset + this._archive.centralLength),
+    );
+    // total number of disks
+    this.write(getLongBytes(1));
+  }
+
+  _writeCentralFileHeader(ae) {
+    var gpb = ae.getGeneralPurposeBit();
+    var method = ae.getMethod();
+    var fileOffset = ae._offsets.file;
+    var size = ae.getSize();
+    var compressedSize = ae.getCompressedSize();
+    if (ae.isZip64() || fileOffset > ZIP64_MAGIC) {
+      size = ZIP64_MAGIC;
+      compressedSize = ZIP64_MAGIC;
+      fileOffset = ZIP64_MAGIC;
+      ae.setVersionNeededToExtract(MIN_VERSION_ZIP64);
+      var extraBuf = Buffer.concat(
+        [
+          getShortBytes(ZIP64_EXTRA_ID),
+          getShortBytes(24),
+          getEightBytes(ae.getSize()),
+          getEightBytes(ae.getCompressedSize()),
+          getEightBytes(ae._offsets.file),
+        ],
+        28,
+      );
+      ae.setExtra(extraBuf);
+    }
+    // signature
+    this.write(getLongBytes(SIG_CFH));
+    // version made by
+    this.write(getShortBytes((ae.getPlatform() << 8) | VERSION_MADEBY));
+    // version to extract and general bit flag
+    this.write(getShortBytes(ae.getVersionNeededToExtract()));
+    this.write(gpb.encode());
+    // compression method
+    this.write(getShortBytes(method));
+    // datetime
+    this.write(getLongBytes(ae.getTimeDos()));
+    // crc32 checksum
+    this.write(getLongBytes(ae.getCrc()));
+    // sizes
+    this.write(getLongBytes(compressedSize));
+    this.write(getLongBytes(size));
+    var name = ae.getName();
+    var comment = ae.getComment();
+    var extra = ae.getCentralDirectoryExtra();
+    if (gpb.usesUTF8ForNames()) {
+      name = Buffer.from(name);
+      comment = Buffer.from(comment);
+    }
+    // name length
+    this.write(getShortBytes(name.length));
+    // extra length
+    this.write(getShortBytes(extra.length));
+    // comments length
+    this.write(getShortBytes(comment.length));
+    // disk number start
+    this.write(SHORT_ZERO);
+    // internal attributes
+    this.write(getShortBytes(ae.getInternalAttributes()));
+    // external attributes
+    this.write(getLongBytes(ae.getExternalAttributes()));
+    // relative offset of LFH
+    this.write(getLongBytes(fileOffset));
+    // name
+    this.write(name);
+    // extra
+    this.write(extra);
+    // comment
+    this.write(comment);
+  }
+
+  _writeDataDescriptor(ae) {
+    // signature
+    this.write(getLongBytes(SIG_DD));
+    // crc32 checksum
+    this.write(getLongBytes(ae.getCrc()));
+    // sizes
+    if (ae.isZip64()) {
+      this.write(getEightBytes(ae.getCompressedSize()));
+      this.write(getEightBytes(ae.getSize()));
+    } else {
+      this.write(getLongBytes(ae.getCompressedSize()));
+      this.write(getLongBytes(ae.getSize()));
+    }
+  }
+
+  _writeLocalFileHeader(ae) {
+    var gpb = ae.getGeneralPurposeBit();
+    var method = ae.getMethod();
+    var name = ae.getName();
+    var extra = ae.getLocalFileDataExtra();
+    if (ae.isZip64()) {
+      gpb.useDataDescriptor(true);
+      ae.setVersionNeededToExtract(MIN_VERSION_ZIP64);
+    }
+    if (gpb.usesUTF8ForNames()) {
+      name = Buffer.from(name);
+    }
+    ae._offsets.file = this.offset;
+    // signature
+    this.write(getLongBytes(SIG_LFH));
+    // version to extract and general bit flag
+    this.write(getShortBytes(ae.getVersionNeededToExtract()));
+    this.write(gpb.encode());
+    // compression method
+    this.write(getShortBytes(method));
+    // datetime
+    this.write(getLongBytes(ae.getTimeDos()));
+    ae._offsets.data = this.offset;
+    // crc32 checksum and sizes
+    if (gpb.usesDataDescriptor()) {
+      this.write(LONG_ZERO);
+      this.write(LONG_ZERO);
+      this.write(LONG_ZERO);
+    } else {
+      this.write(getLongBytes(ae.getCrc()));
+      this.write(getLongBytes(ae.getCompressedSize()));
+      this.write(getLongBytes(ae.getSize()));
+    }
+    // name length
+    this.write(getShortBytes(name.length));
+    // extra length
+    this.write(getShortBytes(extra.length));
+    // name
+    this.write(name);
+    // extra
+    this.write(extra);
+    ae._offsets.contents = this.offset;
+  }
+
+  getComment(comment) {
+    return this._archive.comment !== null ? this._archive.comment : "";
+  }
+
+  isZip64() {
+    return (
+      this._archive.forceZip64 ||
+      this._entries.length > ZIP64_MAGIC_SHORT ||
+      this._archive.centralLength > ZIP64_MAGIC ||
+      this._archive.centralOffset > ZIP64_MAGIC
+    );
+  }
+
+  setComment(comment) {
+    this._archive.comment = comment;
+  }
+}
+
+function dateify(dateish) {
+  dateish = dateish || new Date();
+
+  if (dateish instanceof Date) {
+    dateish = dateish;
+  } else if (typeof dateish === "string") {
+    dateish = new Date(dateish);
+  } else {
+    dateish = new Date();
+  }
+
+  return dateish;
+}
+
+function sanitizePath(filepath) {
+  return normalizePath(filepath, false)
+    .replace(/^\w+:/, "")
+    .replace(/^(\.\.\/|\/)+/, "");
+}
+
+/**
+ * ZipStream
+ *
+ * @ignore
+ * @license [MIT]{@link https://github.com/archiverjs/node-zip-stream/blob/master/LICENSE}
+ * @copyright (c) 2014 Chris Talkington, contributors.
+ */
+class ZipStream extends ZipArchiveOutputStream {
+  /**
+   * @constructor
+   * @extends external:ZipArchiveOutputStream
+   * @param {Object} [options]
+   * @param {String} [options.comment] Sets the zip archive comment.
+   * @param {Boolean} [options.forceLocalTime=false] Forces the archive to contain local file times instead of UTC.
+   * @param {Boolean} [options.forceZip64=false] Forces the archive to contain ZIP64 headers.
+   * @param {Boolean} [options.store=false] Sets the compression method to STORE.
+   * @param {Object} [options.zlib] Passed to [zlib]{@link https://nodejs.org/api/zlib.html#zlib_class_options}
+   * to control compression.
+   */
+  constructor(options) {
+    options = options || {};
+    options.zlib = options.zlib || {};
+
+    if (typeof options.level === "number" && options.level >= 0) {
+      options.zlib.level = options.level;
+      delete options.level;
+    }
+
+    if (
+      !options.forceZip64 &&
+      typeof options.zlib.level === "number" &&
+      options.zlib.level === 0
+    ) {
+      options.store = true;
+    }
+
+    options.namePrependSlash = options.namePrependSlash || false;
+
+    super(options);
+
+    if (options.comment && options.comment.length > 0) {
+      this.setComment(options.comment);
+    }
+  }
+
+  /**
+   * Normalizes entry data with fallbacks for key properties.
+   *
+   * @private
+   * @param  {Object} data
+   * @return {Object}
+   */
+  _normalizeFileData(data) {
+    data = {
+      type: "file",
+      name: null,
+      namePrependSlash: this.options.namePrependSlash,
+      linkname: null,
+      date: null,
+      mode: null,
+      store: this.options.store,
+      comment: "",
+      ...data,
+    };
+    let isDir = data.type === "directory";
+    const isSymlink = data.type === "symlink";
+    if (data.name) {
+      data.name = sanitizePath(data.name);
+      if (!isSymlink && data.name.slice(-1) === "/") {
+        isDir = true;
+        data.type = "directory";
+      } else if (isDir) {
+        data.name += "/";
+      }
+    }
+    if (isDir || isSymlink) {
+      data.store = true;
+    }
+    data.date = dateify(data.date);
+    return data;
+  }
+
+  /**
+   * Appends an entry given an input source (text string, buffer, or stream).
+   *
+   * @param  {(Buffer|Stream|String)} source The input source.
+   * @param  {Object} data
+   * @param  {String} data.name Sets the entry name including internal path.
+   * @param  {String} [data.comment] Sets the entry comment.
+   * @param  {(String|Date)} [data.date=NOW()] Sets the entry date.
+   * @param  {Number} [data.mode=D:0755/F:0644] Sets the entry permissions.
+   * @param  {Boolean} [data.store=options.store] Sets the compression method to STORE.
+   * @param  {String} [data.type=file] Sets the entry type. Defaults to `directory`
+   * if name ends with trailing slash.
+   * @param  {Function} callback
+   * @return this
+   */
+  entry(source, data, callback) {
+    if (typeof callback !== "function") {
+      callback = this._emitErrorCallback.bind(this);
+    }
+    data = this._normalizeFileData(data);
+    if (
+      data.type !== "file" &&
+      data.type !== "directory" &&
+      data.type !== "symlink"
+    ) {
+      callback(new Error(data.type + " entries not currently supported"));
+      return;
+    }
+    if (typeof data.name !== "string" || data.name.length === 0) {
+      callback(new Error("entry name must be a non-empty string value"));
+      return;
+    }
+    if (data.type === "symlink" && typeof data.linkname !== "string") {
+      callback(
+        new Error(
+          "entry linkname must be a non-empty string value when type equals symlink",
+        ),
+      );
+      return;
+    }
+    const entry = new ZipArchiveEntry(data.name);
+    entry.setTime(data.date, this.options.forceLocalTime);
+    if (data.namePrependSlash) {
+      entry.setName(data.name, true);
+    }
+    if (data.store) {
+      entry.setMethod(0);
+    }
+    if (data.comment.length > 0) {
+      entry.setComment(data.comment);
+    }
+    if (data.type === "symlink" && typeof data.mode !== "number") {
+      data.mode = 40960; // 0120000
+    }
+    if (typeof data.mode === "number") {
+      if (data.type === "symlink") {
+        data.mode |= 40960;
+      }
+      entry.setUnixMode(data.mode);
+    }
+    if (data.type === "symlink" && typeof data.linkname === "string") {
+      source = Buffer.from(data.linkname);
+    }
+    return super.entry(entry, source, callback);
+  }
+
+  /**
+   * Finalizes the instance and prevents further appending to the archive
+   * structure (queue will continue til drained).
+   *
+   * @return void
+   */
+  finalize() {
+    this.finish();
+  }
+}
+
+/**
+ * ZIP Format Plugin
+ *
+ * @module plugins/zip
+ * @license [MIT]{@link https://github.com/archiverjs/node-archiver/blob/master/LICENSE}
+ * @copyright (c) 2012-2014 Chris Talkington, contributors.
+ */
+class Zip {
+  /**
+   * @constructor
+   * @param {ZipOptions} [options]
+   * @param {String} [options.comment] Sets the zip archive comment.
+   * @param {Boolean} [options.forceLocalTime=false] Forces the archive to contain local file times instead of UTC.
+   * @param {Boolean} [options.forceZip64=false] Forces the archive to contain ZIP64 headers.
+   * @param {Boolean} [options.namePrependSlash=false] Prepends a forward slash to archive file paths.
+   * @param {Boolean} [options.store=false] Sets the compression method to STORE.
+   * @param {Object} [options.zlib] Passed to [zlib]{@link https://nodejs.org/api/zlib.html#zlib_class_options}
+   */
+  constructor(options) {
+    options = this.options = {
+      comment: "",
+      forceUTC: false,
+      namePrependSlash: false,
+      store: false,
+      ...options,
+    };
+    this.engine = new ZipStream(options);
+  }
+  /**
+   * @param  {(Buffer|Stream)} source
+   * @param  {ZipEntryData} data
+   * @param  {String} data.name Sets the entry name including internal path.
+   * @param  {(String|Date)} [data.date=NOW()] Sets the entry date.
+   * @param  {Number} [data.mode=D:0755/F:0644] Sets the entry permissions.
+   * @param  {String} [data.prefix] Sets a path prefix for the entry name. Useful
+   * when working with methods like `directory` or `glob`.
+   * @param  {fs.Stats} [data.stats] Sets the fs stat data for this entry allowing
+   * for reduction of fs stat calls when stat data is already known.
+   * @param  {Boolean} [data.store=ZipOptions.store] Sets the compression method to STORE.
+   * @param  {Function} callback
+   * @return void
+   */
+  append(source, data, callback) {
+    this.engine.entry(source, data, callback);
+  }
+  /**
+   * @return void
+   */
+  finalize() {
+    this.engine.finalize();
+  }
+  /**
+   * @return this.engine
+   */
+  on() {
+    return this.engine.on.apply(this.engine, arguments);
+  }
+  /**
+   * @return this.engine
+   */
+  pipe() {
+    return this.engine.pipe.apply(this.engine, arguments);
+  }
+  /**
+   * @return this.engine
+   */
+  unpipe() {
+    return this.engine.unpipe.apply(this.engine, arguments);
+  }
+}
+
+requireTarStream();
+
+class ZipArchive extends Archiver {
+  constructor(options) {
+    super(options);
+    this._format = "zip";
+    this._module = new Zip(options);
+    this._supportsDirectory = true;
+    this._supportsSymlink = true;
+    this._modulePipe();
+  }
+}
+
 /*
     Parcel - UNOFFICIAL file generator for the Skunkscraft Updater
     Copyright 2026 Ian Ward
@@ -138367,9 +143470,30 @@ async function calcCrc32(fp) {
     const handler = await fs$2.open(fp, 'r');
     const { buffer } = await handler.read();
     await handler.close();
-    let outBuf = crc32$1(buffer);
+    let outBuf = crc32$2(buffer);
     debug$3(`Calculated crc32 checksum for ${fp}: ${outBuf}`);
     return outBuf;
+}
+async function compressDir(in_fp, out_fp) {
+    const stream = fs$1.createWriteStream(out_fp);
+    const archive = new ZipArchive({
+        zlib: { level: 9 },
+    });
+    archive.on("warning", function (err) {
+        if (err.code === "ENOENT") {
+            warning(err.message);
+        }
+        else {
+            throw err;
+        }
+    });
+    archive.on("error", function (err) {
+        throw err;
+    });
+    archive.pipe(stream);
+    await archive
+        .directory(in_fp, false)
+        .finalize();
 }
 
 /*
@@ -138404,7 +143528,7 @@ async function cleanIterate(root, fp, blacklist) {
         let skip = false;
         let file_path = join(fp, file);
         blacklist.forEach(item => {
-            if (minimatch(file_path, item, { partial: true, matchBase: true }) || file.startsWith(".")) {
+            if (minimatch$1(file_path, item, { partial: true, matchBase: true }) || file.startsWith(".")) {
                 skip = true;
             }
         });
@@ -138465,10 +143589,13 @@ async function run() {
         // Move whitelist & sizelist files
         fileMove("skunkcrafts_updater_sizeslist.txt", `${output_folder}/skunkcrafts_updater_sizeslist.txt`);
         fileMove("skunkcrafts_updater_whitelist.txt", `${output_folder}/skunkcrafts_updater_whitelist.txt`);
+        startGroup("Compressing aircraft directory");
+        await compressDir(`${input_folder}`, `${input_folder}.zip`);
+        endGroup();
         // Upload files as artifacts
         startGroup("Uploading files");
         await uploadFile(input_folder, [
-            `${input_folder}`
+            `${input_folder}.zip`
         ]);
         await uploadFile('Server manifest files', [
             `${output_folder}/skunkcrafts_updater_sizeslist.txt`,

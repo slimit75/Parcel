@@ -20,6 +20,7 @@ import * as core from '@actions/core';
 import {crc32} from 'node:zlib';
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
+import {ZipArchive} from 'archiver';
 
 const artifact = new DefaultArtifactClient();
 
@@ -66,4 +67,29 @@ export async function calcCrc32(fp: string): Promise<number> {
 
     core.debug(`Calculated crc32 checksum for ${fp}: ${outBuf}`);
     return outBuf;
+}
+
+export async function compressDir(in_fp: string, out_fp: string): Promise<void> {
+    const stream = fs.createWriteStream(out_fp);
+    const archive = new ZipArchive({
+        zlib: {level: 9},
+    });
+
+    archive.on("warning", function (err) {
+        if (err.code === "ENOENT") {
+            core.warning(err.message);
+        } else {
+            throw err;
+        }
+    });
+
+    archive.on("error", function (err: any) {
+        throw err;
+    });
+
+    archive.pipe(stream);
+
+    await archive
+        .directory(in_fp, false)
+        .finalize();
 }
