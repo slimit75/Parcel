@@ -18,8 +18,7 @@
 import {DefaultArtifactClient} from '@actions/artifact';
 import * as core from '@actions/core';
 import {crc32} from 'node:zlib';
-import * as fs from 'node:fs';
-import * as fsp from 'node:fs/promises';
+import {copyFile, createReadStream, createWriteStream, rm} from 'node:fs';
 import {ZipArchive} from 'archiver';
 
 const artifact = new DefaultArtifactClient();
@@ -27,7 +26,7 @@ const artifact = new DefaultArtifactClient();
 export function fileMove(src: string, dest: string) {
     core.debug(`Copying ${src} to ${dest}`);
 
-    fs.copyFile(
+    copyFile(
         src,
         dest,
         (err) => {
@@ -35,7 +34,7 @@ export function fileMove(src: string, dest: string) {
         }
     );
 
-    fs.rm(src, (err) => {
+    rm(src, (err) => {
         if (err) throw err;
     });
 }
@@ -58,19 +57,20 @@ export async function uploadFile(name: string, paths: string[]) {
  * @param fp File path
  */
 export async function calcCrc32(fp: string): Promise<number> {
-    // Thanks to https://stackoverflow.com/a/76978551
-    const handler = await fsp.open(fp, 'r');
-    const {buffer} = await handler.read();
-    await handler.close();
+    let checksum: number = 0;
+    // the updater supposedly only reads the first 64 KiB when calculating checksums
+    const stream = createReadStream(fp, {highWaterMark: 65536});
 
-    let outBuf: number = crc32(buffer);
+    for await (const chunk of stream) {
+        checksum = crc32(chunk, checksum);
+    }
 
-    core.debug(`Calculated crc32 checksum for ${fp}: ${outBuf}`);
-    return outBuf;
+    core.debug(`Calculated crc32 checksum for ${fp}: ${checksum}`);
+    return checksum;
 }
 
 export async function compressDir(in_fp: string, out_fp: string): Promise<void> {
-    const stream = fs.createWriteStream(out_fp);
+    const stream = createWriteStream(out_fp);
     const archive = new ZipArchive({
         zlib: {level: 9},
     });

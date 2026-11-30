@@ -2,7 +2,7 @@ import * as os from 'os';
 import os__default, { EOL as EOL$2 } from 'os';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
-import fs__default$1, { promises as promises$1, existsSync, readFileSync, Stats, lstat as lstat$1, createReadStream, readlinkSync } from 'fs';
+import fs__default, { promises as promises$1, existsSync, readFileSync, Stats, lstat as lstat$1, createReadStream, readlinkSync } from 'fs';
 import * as path$3 from 'path';
 import path__default, { normalize as normalize$1, resolve, dirname, relative } from 'path';
 import * as http from 'http';
@@ -36,8 +36,8 @@ import require$$1$4 from 'node:dns';
 import require$$5$3 from 'string_decoder';
 import 'child_process';
 import 'timers';
-import * as fs$2 from 'node:fs/promises';
-import fs__default$2 from 'node:fs/promises';
+import * as fs$1 from 'node:fs/promises';
+import fs__default$1 from 'node:fs/promises';
 import require$$1$5, { join } from 'node:path';
 import * as require$$0$2 from 'stream';
 import require$$0__default, { Readable } from 'stream';
@@ -48,8 +48,7 @@ import https$1 from 'node:https';
 import { createHmac } from 'node:crypto';
 import require$$0$b from 'tty';
 import { URL as URL$1 } from 'url';
-import * as fs$1 from 'node:fs';
-import fs__default from 'node:fs';
+import fs$2, { copyFile as copyFile$1, rm as rm$1, createWriteStream, createReadStream as createReadStream$1 } from 'node:fs';
 import fs$3, { realpath } from 'fs/promises';
 import require$$0$c from 'constants';
 import require$$2$1 from 'node:string_decoder';
@@ -78148,7 +78147,7 @@ async function streamToBuffer(stream, buffer, offset, end, encoding) {
  */
 async function readStreamToLocalFile(rs, file) {
     return new Promise((resolve, reject) => {
-        const ws = fs__default.createWriteStream(file);
+        const ws = fs$2.createWriteStream(file);
         rs.on("error", (err) => {
             reject(err);
         });
@@ -78164,8 +78163,8 @@ async function readStreamToLocalFile(rs, file) {
  *
  * Promisified version of fs.stat().
  */
-const fsStat = require$$0$9.promisify(fs__default.stat);
-const fsCreateReadStream = fs__default.createReadStream;
+const fsStat = require$$0$9.promisify(fs$2.stat);
+const fsCreateReadStream = fs$2.createReadStream;
 
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
@@ -82827,7 +82826,7 @@ function requireReaddirGlob () {
 	hasRequiredReaddirGlob = 1;
 	readdirGlob_1 = readdirGlob;
 
-	const fs = fs__default$1;
+	const fs = fs__default;
 	const { EventEmitter } = require$$1;
 	const { Minimatch } = requireMinimatch();
 	const { resolve } = path__default;
@@ -89658,7 +89657,7 @@ var hasRequiredGracefulFs;
 function requireGracefulFs () {
 	if (hasRequiredGracefulFs) return gracefulFs;
 	hasRequiredGracefulFs = 1;
-	var fs = fs__default$1;
+	var fs = fs__default;
 	var polyfills = requirePolyfills();
 	var legacy = requireLegacyStreams();
 	var clone = requireClone();
@@ -109898,12 +109897,12 @@ function requireCommonjs$1 () {
 	const lru_cache_1 = /*@__PURE__*/ requireCommonjs$3();
 	const node_path_1 = require$$1$5;
 	const node_url_1 = require$$1$2;
-	const fs_1 = fs__default$1;
-	const actualFS = __importStar(fs__default);
+	const fs_1 = fs__default;
+	const actualFS = __importStar(fs$2);
 	const realpathSync = fs_1.realpathSync.native;
 	// TODO: test perf of fs/promises realpath vs realpathCB,
 	// since the promises one uses realpath.native
-	const promises_1 = fs__default$2;
+	const promises_1 = fs__default$1;
 	const minipass_1 = requireCommonjs$2();
 	const defaultFS = {
 	    lstatSync: fs_1.lstatSync,
@@ -113762,7 +113761,7 @@ var hasRequiredCore;
 function requireCore () {
 	if (hasRequiredCore) return core;
 	hasRequiredCore = 1;
-	var fs = fs__default$1;
+	var fs = fs__default;
 	var glob = requireReaddirGlob();
 	var async = require$$2;
 	var path = path__default;
@@ -136307,7 +136306,7 @@ function requireMkdirp () {
 	if (hasRequiredMkdirp) return mkdirp;
 	hasRequiredMkdirp = 1;
 	var path = path__default;
-	var fs = fs__default$1;
+	var fs = fs__default;
 	var _0777 = parseInt('0777', 8);
 
 	mkdirp = mkdirP.mkdirp = mkdirP.mkdirP = mkdirP;
@@ -136417,7 +136416,7 @@ var hasRequiredExtract;
 function requireExtract () {
 	if (hasRequiredExtract) return extract;
 	hasRequiredExtract = 1;
-	var fs = fs__default$1;
+	var fs = fs__default;
 	var path = path__default;
 	var util = require$$0$3;
 	var mkdirp = requireMkdirp();
@@ -143441,11 +143440,11 @@ class ZipArchive extends Archiver {
 const artifact = new DefaultArtifactClient();
 function fileMove(src, dest) {
     debug$3(`Copying ${src} to ${dest}`);
-    fs$1.copyFile(src, dest, (err) => {
+    copyFile$1(src, dest, (err) => {
         if (err)
             throw err;
     });
-    fs$1.rm(src, (err) => {
+    rm$1(src, (err) => {
         if (err)
             throw err;
     });
@@ -143466,16 +143465,17 @@ async function uploadFile(name, paths) {
  * @param fp File path
  */
 async function calcCrc32(fp) {
-    // Thanks to https://stackoverflow.com/a/76978551
-    const handler = await fs$2.open(fp, 'r');
-    const { buffer } = await handler.read();
-    await handler.close();
-    let outBuf = crc32$2(buffer);
-    debug$3(`Calculated crc32 checksum for ${fp}: ${outBuf}`);
-    return outBuf;
+    let checksum = 0;
+    // the updater supposedly only reads the first 64 KiB when calculating checksums
+    const stream = createReadStream$1(fp, { highWaterMark: 65536 });
+    for await (const chunk of stream) {
+        checksum = crc32$2(chunk, checksum);
+    }
+    debug$3(`Calculated crc32 checksum for ${fp}: ${checksum}`);
+    return checksum;
 }
 async function compressDir(in_fp, out_fp) {
-    const stream = fs$1.createWriteStream(out_fp);
+    const stream = createWriteStream(out_fp);
     const archive = new ZipArchive({
         zlib: { level: 9 },
     });
@@ -143523,7 +143523,7 @@ let sizelist_file;
  * @param blacklist Files to skip.
  */
 async function cleanIterate(root, fp, blacklist) {
-    const files = await fs$2.readdir(fp);
+    const files = await fs$1.readdir(fp);
     for (const file of files) {
         let skip = false;
         let file_path = join(fp, file);
@@ -143533,7 +143533,7 @@ async function cleanIterate(root, fp, blacklist) {
             }
         });
         let isDirectory = false;
-        const stats = await fs$2.stat(file_path);
+        const stats = await fs$1.stat(file_path);
         isDirectory = stats.isDirectory();
         if (skip) {
             if ((file == "skunkcrafts_updater.cfg") || (file == "skunkcrafts_updater_beta.cfg")) {
@@ -143541,7 +143541,7 @@ async function cleanIterate(root, fp, blacklist) {
             }
             else {
                 debug$3(`Clearing ${file_path}`);
-                await fs$2.rm(file_path, { recursive: true });
+                await fs$1.rm(file_path, { recursive: true });
             }
         }
         else if (isDirectory) {
@@ -143565,20 +143565,20 @@ async function run() {
         startGroup("Loading & creating necessary files");
         // Load input folder and determine output folder
         const input_folder = getInput("acf-in-name"); // TODO: this input should probably be sanitized
-        const output_folder = await fs$2.mkdtemp('output-');
+        const output_folder = await fs$1.mkdtemp('output-');
         debug$3(`Input folder: ${input_folder}`);
         debug$3(`Output folder: ${output_folder}`);
         // Load and read blacklist file
-        blacklist_file = await fs$2.open(`${input_folder}/.parcelignore`, "r");
+        blacklist_file = await fs$1.open(`${input_folder}/.parcelignore`, "r");
         let blacklist = [];
         for await (const line of blacklist_file.readLines()) {
             blacklist.push(line);
         }
         await blacklist_file.close();
-        await fs$2.rm(`${input_folder}/.parcelignore`);
+        await fs$1.rm(`${input_folder}/.parcelignore`);
         // Create whitelist & sizelist files
-        whitelist_file = await fs$2.open("skunkcrafts_updater_whitelist.txt", "w");
-        sizelist_file = await fs$2.open("skunkcrafts_updater_sizeslist.txt", "w");
+        whitelist_file = await fs$1.open("skunkcrafts_updater_whitelist.txt", "w");
+        sizelist_file = await fs$1.open("skunkcrafts_updater_sizeslist.txt", "w");
         endGroup();
         // Iterate through files untile done and close whitelist & sizelist files
         startGroup("Analyze aircraft folder");
