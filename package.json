@@ -1,7 +1,7 @@
 {
 	"name": "Parcel",
 	"description": "Unofficial generator of manifest files for the Skunkscraft Updater.",
-	"version": "3.0.0-dev",
+	"version": "3.0.0-b2",
 	"author": "Ian Ward",
 	"type": "module",
 	"private": true,
@@ -30,16 +30,16 @@
 		"@actions/artifact": "^6.3.1",
 		"@actions/core": "^3.0.1",
 		"archiver": "^8.0.0",
-		"minimatch": "^11.0.10"
+		"minimatch": "^11.0.31"
 	},
 	"devDependencies": {
-		"@rollup/plugin-commonjs": "^29.1.0",
+		"@rollup/plugin-commonjs": "^29.1.2",
 		"@rollup/plugin-json": "^6.2.0",
-		"@rollup/plugin-node-resolve": "^16.0.3",
-		"@rollup/plugin-typescript": "^12.3.1",
+		"@rollup/plugin-node-resolve": "^16.1.0",
+		"@rollup/plugin-typescript": "^12.4.0",
 		"@types/archiver": "^8.0.0",
-		"@types/node": "^24.19.4",
-		"rollup": "^4.70.0",
+		"@types/node": "^24.19.5",
+		"rollup": "^5.2.1",
 		"tslib": "^2.9.1",
 		"typescript": "^6.0.3"
 	},
